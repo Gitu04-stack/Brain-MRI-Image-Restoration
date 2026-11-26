@@ -1,80 +1,83 @@
 {% extends "base.html" %}
 
-{% block title %}Results Comparison - Brain MRI Restoration System{% endblock %}
-{% block header_title %}Side-by-Side Visual & Statistical Comparison{% endblock %}
+{% block title %}Brain MRI Image Restoration - Side-by-Side Comparison{% endblock %}
+{% block header_title %}Side-by-Side Triplet & Benchmark Comparison{% endblock %}
 {% block header_subtitle %}Direct visual inspection of anatomical fidelity across Clean Reference, Degraded Input, and Restored Outputs{% endblock %}
 
 {% block content %}
 {% if recommendation %}
-<div class="alert alert-success border-success mb-4 p-3 shadow-sm d-flex align-items-center justify-content-between">
+<div class="sci-callout callout-violet mb-4 d-flex align-items-center justify-content-between flex-wrap gap-2">
     <div>
-        <span class="badge bg-success me-2"><i class="fa-solid fa-award me-1"></i> {{ recommendation.badge }}</span>
-        <strong class="text-success-emphasis">Recommendation for {{ selected_deg|replace('_', ' ')|title }}:</strong>
-        <span class="text-dark ms-1">{{ recommendation.name }} ({{ recommendation.psnr }} PSNR)</span>
-        <small class="text-muted d-block mt-1">{{ recommendation.reason }}</small>
+        <strong>Condition Recommendation ({{ selected_deg|replace('_', ' ')|title }}):</strong>
+        <span class="ms-1">{{ recommendation.name }} achieves optimal quantitative performance ({{ recommendation.psnr }} PSNR).</span>
+        <div class="text-muted small mt-1" style="font-size: 0.75rem;">{{ recommendation.reason }}</div>
     </div>
     {% if restored_filename %}
-    <a href="{{ url_for('download_image', filename=restored_filename) }}" class="btn btn-sm btn-success fw-semibold text-nowrap ms-3">
-        <i class="fa-solid fa-download me-1"></i> Download Restored
+    <a href="{{ url_for('download_image', filename=restored_filename) }}" class="btn btn-sci-outline btn-sm">
+        <i class="fa-solid fa-download me-1"></i> Download Restored Slice
     </a>
     {% endif %}
 </div>
 {% endif %}
 
-<!-- Three-Way Triplet Comparison -->
-<div class="content-card mb-4">
-    <div class="content-card-header">
-        <h5 class="content-card-title"><i class="fa-solid fa-table-columns text-primary me-2"></i> Primary Triplet Comparison</h5>
+<!-- Primary Triplet Comparison Panel -->
+<div class="panel mb-4">
+    <div class="panel-header">
+        <h6 class="panel-title">Primary Triplet Comparison &amp; Inspection</h6>
         <div class="d-flex gap-2">
             {% if restored_filename %}
-            <a href="{{ url_for('download_image', filename=restored_filename) }}" class="btn btn-sm btn-outline-success">
-                <i class="fa-solid fa-download me-1"></i> Download Slice
+            <a href="{{ url_for('download_image', filename=restored_filename) }}" class="btn btn-sci-outline btn-sm">
+                <i class="fa-solid fa-download me-1"></i> Export Active
             </a>
             {% endif %}
-            <a href="{{ url_for('metrics_page') }}" class="btn btn-sm btn-outline-primary">
-                <i class="fa-solid fa-calculator me-1"></i> Metric Deep Dive
+            <a href="{{ url_for('metrics_page') }}" class="btn btn-sci-outline btn-sm">
+                Metric Details &rarr;
             </a>
         </div>
     </div>
-    <div class="content-card-body">
+    <div class="panel-body">
         <div class="row g-3 text-center">
-            <!-- 1. Clean Reference -->
+            <!-- 1. Clean Ground Truth -->
             <div class="col-md-4">
-                <div class="image-box-wrapper h-100 d-flex flex-column justify-content-between">
+                <div class="border rounded p-2 bg-light h-100 d-flex flex-column justify-content-between">
                     <div>
-                        <span class="badge bg-success mb-2 px-3 py-1">Ground Truth</span>
+                        <div class="tag tag-teal mb-2">Clean Ground Truth</div>
                         {% if clean_image_url %}
-                        <img src="{{ clean_image_url }}" alt="Clean Ground Truth">
+                        <div class="mri-frame">
+                            <img src="{{ clean_image_url }}" alt="Ground Truth">
+                        </div>
                         {% else %}
-                        <div class="p-5 text-muted">No clean slice loaded</div>
+                        <div class="p-5 text-muted small">No clean reference loaded</div>
                         {% endif %}
                     </div>
-                    <div class="mt-3">
-                        <strong class="d-block text-dark">Clean Reference MRI</strong>
-                        <small class="text-muted">PSNR: &infin; | SSIM: 1.0000</small>
+                    <div class="mt-2 text-start small border-top pt-2">
+                        <div class="fw-semibold text-dark">Reference Standard</div>
+                        <div class="text-muted mono" style="font-size: 0.72rem;">PSNR: &infin; &bull; SSIM: 1.0000 &bull; MSE: 0.0000</div>
                     </div>
                 </div>
             </div>
 
             <!-- 2. Degraded Slice -->
             <div class="col-md-4">
-                <div class="image-box-wrapper h-100 d-flex flex-column justify-content-between">
+                <div class="border rounded p-2 bg-light h-100 d-flex flex-column justify-content-between">
                     <div>
-                        <span class="badge bg-danger mb-2 px-3 py-1">Degraded Input</span>
+                        <div class="tag tag-peach mb-2">Corrupted Input</div>
                         {% if degraded_image_url %}
-                        <img src="{{ degraded_image_url }}" alt="Degraded MRI">
+                        <div class="mri-frame">
+                            <img src="{{ degraded_image_url }}" alt="Degraded Slice">
+                        </div>
                         {% else %}
-                        <div class="p-5 text-muted">No degraded slice generated</div>
+                        <div class="p-5 text-muted small">No degraded slice loaded</div>
                         {% endif %}
                     </div>
-                    <div class="mt-3">
-                        <strong class="d-block text-danger">Distorted Slice</strong>
+                    <div class="mt-2 text-start small border-top pt-2">
+                        <div class="fw-semibold" style="color: var(--c-mse-accent);">{{ selected_deg|replace('_', ' ')|title if selected_deg else 'Distortion' }} ({{ selected_severity or 40 }}%)</div>
                         {% if deg_metrics %}
-                        <small class="text-danger fw-semibold">
-                            PSNR: {{ deg_metrics.psnr|round(2) }} dB | SSIM: {{ deg_metrics.ssim|round(4) }}
-                        </small>
+                        <div class="text-muted mono" style="font-size: 0.72rem;">
+                            PSNR: {{ deg_metrics.psnr|round(2) }} dB &bull; SSIM: {{ deg_metrics.ssim|round(4) }}
+                        </div>
                         {% else %}
-                        <small class="text-muted">Awaiting degradation</small>
+                        <div class="text-muted" style="font-size: 0.72rem;">Awaiting degradation</div>
                         {% endif %}
                     </div>
                 </div>
@@ -82,23 +85,25 @@
 
             <!-- 3. Restored Slice -->
             <div class="col-md-4">
-                <div class="image-box-wrapper h-100 d-flex flex-column justify-content-between">
+                <div class="border rounded p-2 bg-light h-100 d-flex flex-column justify-content-between">
                     <div>
-                        <span class="badge bg-primary mb-2 px-3 py-1">Restored Output</span>
+                        <div class="tag tag-lavender mb-2">Restored Output</div>
                         {% if restored_image_url %}
-                        <img src="{{ restored_image_url }}" alt="Restored MRI">
+                        <div class="mri-frame">
+                            <img src="{{ restored_image_url }}" alt="Restored Slice">
+                        </div>
                         {% else %}
-                        <div class="p-5 text-muted">No restored output generated</div>
+                        <div class="p-5 text-muted small">No restored slice generated</div>
                         {% endif %}
                     </div>
-                    <div class="mt-3">
-                        <strong class="d-block text-primary">Restored: {{ selected_res|replace('_', ' ')|title or 'Deep ResUNet' }}</strong>
+                    <div class="mt-2 text-start small border-top pt-2">
+                        <div class="fw-semibold" style="color: var(--c-deep-plum);">{{ selected_res|replace('_', ' ')|title if selected_res else 'Restoration' }}</div>
                         {% if restored_metrics %}
-                        <small class="text-success fw-semibold">
-                            PSNR: {{ restored_metrics.psnr|round(2) }} dB | SSIM: {{ restored_metrics.ssim|round(4) }}
-                        </small>
+                        <div class="text-muted mono" style="font-size: 0.72rem;">
+                            PSNR: {{ restored_metrics.psnr|round(2) }} dB &bull; SSIM: {{ restored_metrics.ssim|round(4) }}
+                        </div>
                         {% else %}
-                        <small class="text-muted">Awaiting restoration</small>
+                        <div class="text-muted" style="font-size: 0.72rem;">Awaiting restoration</div>
                         {% endif %}
                     </div>
                 </div>
@@ -107,37 +112,32 @@
     </div>
 </div>
 
-<!-- Multi-Method Comparison Grid (If All Methods Run) -->
+<!-- Multi-Method Concurrent Benchmark Grid -->
 {% if multi_results %}
-<div class="content-card">
-    <div class="content-card-header d-flex justify-content-between align-items-center">
-        <h5 class="content-card-title"><i class="fa-solid fa-layer-group text-primary me-2"></i> Multi-Method Restoration Benchmark Comparison</h5>
-        <span class="badge bg-primary">5 Restorations Concurrently Evaluated</span>
+<div class="panel">
+    <div class="panel-header">
+        <h6 class="panel-title">Concurrent 5-Algorithm Benchmark Results on Current Slice</h6>
+        <span class="tag tag-default mono">Multi-Method Comparison</span>
     </div>
-    <div class="content-card-body">
-        <div class="row g-4 justify-content-center">
+    <div class="panel-body">
+        <div class="row g-3">
             {% for key, res in multi_results.items() %}
-            <div class="col-md-4 col-lg text-center" style="min-width: 200px;">
-                <div class="image-box-wrapper h-100 d-flex flex-column justify-content-between p-2 border {% if key == 'deep_resunet' %}border-success shadow-sm bg-success-subtle{% endif %}">
+            <div class="col-6 col-md-4 col-lg-2-4" style="flex: 0 0 20%; max-width: 20%;">
+                <div class="border rounded p-2 text-center bg-white h-100 d-flex flex-column justify-content-between">
                     <div>
-                        {% if key == 'deep_resunet' %}
-                        <span class="badge bg-success mb-1">Deep Learning (Ours)</span>
-                        {% else %}
-                        <span class="badge bg-secondary mb-1">Classical Filter</span>
-                        {% endif %}
-                        <img src="{{ res.url }}" alt="{{ res.name }}">
+                        <div class="mri-frame mb-2">
+                            <img src="{{ res.url }}" alt="{{ res.name }}">
+                        </div>
+                        <div class="fw-semibold small" style="font-size: 0.8rem; color: var(--c-deep-plum);">{{ res.name }}</div>
                     </div>
-                    <div class="mt-2">
-                        <strong class="d-block text-dark small fw-bold">{{ res.name }}</strong>
-                        <div class="d-flex justify-content-center gap-1 mt-1">
-                            <span class="badge bg-success text-white small">{{ res.psnr|round(2) }} dB</span>
-                            <span class="badge bg-primary text-white small">SSIM {{ res.ssim|round(4) }}</span>
+                    <div class="mt-2 pt-2 border-top">
+                        <div class="d-flex justify-content-center gap-1 mb-1">
+                            <span class="tag tag-lavender mono" style="font-size: 0.68rem;">{{ res.psnr|round(2) }} dB</span>
+                            <span class="tag tag-teal mono" style="font-size: 0.68rem;">SSIM {{ res.ssim|round(4) }}</span>
                         </div>
-                        <div class="mt-2">
-                            <a href="{{ url_for('download_image', filename=res.filename) }}" class="btn btn-xs btn-outline-secondary py-0 px-2" style="font-size: 0.75rem;">
-                                <i class="fa-solid fa-download"></i> Save
-                            </a>
-                        </div>
+                        <a href="{{ url_for('download_image', filename=res.filename) }}" class="btn btn-sci-outline btn-sm w-100 py-0" style="font-size: 0.7rem;">
+                            <i class="fa-solid fa-download me-1"></i> Save
+                        </a>
                     </div>
                 </div>
             </div>

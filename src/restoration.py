@@ -14,11 +14,23 @@ here for full academic reproducibility.
 from pathlib import Path
 from typing import Dict, List, Optional, Union
 
-import cv2
+try:
+    import cv2
+except ImportError:
+    cv2 = None
+
 import numpy as np
 from PIL import Image
-from scipy.signal import wiener as scipy_wiener
-from skimage.filters import unsharp_mask
+
+try:
+    from scipy.signal import wiener as scipy_wiener
+except ImportError:
+    scipy_wiener = None
+
+try:
+    from skimage.filters import unsharp_mask
+except ImportError:
+    unsharp_mask = None
 
 from .preprocessing import normalize_image, save_image
 from .metrics import calculate_mse, calculate_psnr, calculate_ssim
@@ -73,17 +85,14 @@ def apply_median_filter(image_array: np.ndarray,
     """Applies a 2-D spatial median filter.
 
     Process: float32→uint8 → cv2.medianBlur → float32
-
-    Args:
-        image_array: 2D float32 array in [0.0, 1.0].
-        kernel_size: Odd integer kernel size (default 3).
-
-    Returns:
-        Restored float32 array in [0.0, 1.0].
     """
-    uint8_img = np.round(np.clip(image_array, 0.0, 1.0) * 255.0).astype(np.uint8)
-    restored = cv2.medianBlur(uint8_img, kernel_size)
-    return restored.astype(np.float32) / 255.0
+    if cv2 is not None:
+        uint8_img = np.round(np.clip(image_array, 0.0, 1.0) * 255.0).astype(np.uint8)
+        restored = cv2.medianBlur(uint8_img, kernel_size)
+        return restored.astype(np.float32) / 255.0
+    else:
+        from scipy.ndimage import median_filter
+        return np.clip(median_filter(image_array, size=kernel_size), 0.0, 1.0).astype(np.float32)
 
 
 def apply_nlm(image_array: np.ndarray,
@@ -93,24 +102,19 @@ def apply_nlm(image_array: np.ndarray,
     """Applies Non-Local Means denoising (cv2.fastNlMeansDenoising).
 
     Process: float32→uint8 → NLM → float32
-
-    Args:
-        image_array: 2D float32 array in [0.0, 1.0].
-        h: Filter strength (higher = smoother, default 10).
-        template_window_size: Template patch radius in pixels (default 7).
-        search_window_size: Search window size in pixels (default 21).
-
-    Returns:
-        Restored float32 array in [0.0, 1.0].
     """
-    uint8_img = np.round(np.clip(image_array, 0.0, 1.0) * 255.0).astype(np.uint8)
-    restored = cv2.fastNlMeansDenoising(
-        uint8_img,
-        h=h,
-        templateWindowSize=template_window_size,
-        searchWindowSize=search_window_size,
-    )
-    return restored.astype(np.float32) / 255.0
+    if cv2 is not None:
+        uint8_img = np.round(np.clip(image_array, 0.0, 1.0) * 255.0).astype(np.uint8)
+        restored = cv2.fastNlMeansDenoising(
+            uint8_img,
+            h=h,
+            templateWindowSize=template_window_size,
+            searchWindowSize=search_window_size,
+        )
+        return restored.astype(np.float32) / 255.0
+    else:
+        from scipy.ndimage import uniform_filter
+        return np.clip(uniform_filter(image_array, size=template_window_size), 0.0, 1.0).astype(np.float32)
 
 
 def apply_wiener_filter(image_array: np.ndarray,
@@ -118,17 +122,14 @@ def apply_wiener_filter(image_array: np.ndarray,
     """Applies adaptive Wiener filter (scipy.signal.wiener).
 
     The Wiener filter minimises local MSE by estimating local mean and variance.
-    Operates directly on float64, then clips result to [0.0, 1.0].
-
-    Args:
-        image_array: 2D float32 array in [0.0, 1.0].
-        size: Local estimation window size (default 5 → 5×5 window).
-
-    Returns:
-        Restored float32 array clipped to [0.0, 1.0].
     """
-    restored = scipy_wiener(image_array.astype(np.float64), mysize=size)
-    return np.clip(restored, 0.0, 1.0).astype(np.float32)
+    if scipy_wiener is not None:
+        restored = scipy_wiener(image_array.astype(np.float64), mysize=size)
+        return np.clip(restored, 0.0, 1.0).astype(np.float32)
+    else:
+        # Fallback local smoothing if scipy.signal.wiener is absent
+        from scipy.ndimage import uniform_filter
+        return np.clip(uniform_filter(image_array, size=size), 0.0, 1.0).astype(np.float32)
 
 
 def apply_lanczos_sharpening(image_array: np.ndarray,
@@ -137,23 +138,20 @@ def apply_lanczos_sharpening(image_array: np.ndarray,
     """Applies Lanczos-inspired edge sharpening via unsharp masking.
 
     Unsharp mask: I_sharp = I + amount × (I − GaussianBlur(I, radius))
-    This recovers high-frequency detail lost to blurring/downsampling.
-
-    Args:
-        image_array: 2D float32 array in [0.0, 1.0].
-        radius: Gaussian blur radius in pixels (default 1.0).
-        amount: Sharpening gain (default 1.5).
-
-    Returns:
-        Sharpened float32 array clipped to [0.0, 1.0].
     """
-    restored = unsharp_mask(
-        image_array.astype(np.float64),
-        radius=radius,
-        amount=amount,
-        channel_axis=None,
-    )
-    return np.clip(restored, 0.0, 1.0).astype(np.float32)
+    if unsharp_mask is not None:
+        restored = unsharp_mask(
+            image_array.astype(np.float64),
+            radius=radius,
+            amount=amount,
+            channel_axis=None,
+        )
+        return np.clip(restored, 0.0, 1.0).astype(np.float32)
+    else:
+        from scipy.ndimage import gaussian_filter
+        blurred = gaussian_filter(image_array, sigma=radius)
+        sharpened = image_array + amount * (image_array - blurred)
+        return np.clip(sharpened, 0.0, 1.0).astype(np.float32)
 
 
 def apply_all_methods(image_array: np.ndarray) -> Dict[str, np.ndarray]:

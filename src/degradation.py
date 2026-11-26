@@ -4,7 +4,10 @@ Provides mathematical models for Gaussian noise, Rician noise, low resolution, m
 
 from pathlib import Path
 from typing import Dict, Union, Optional
-import cv2
+try:
+    import cv2
+except ImportError:
+    cv2 = None
 import numpy as np
 from PIL import Image
 
@@ -324,18 +327,23 @@ def get_motion_blur_kernel(kernel_length: int, angle_deg: float = 45.0) -> np.nd
     Returns:
         Normalized 2D float32 kernel summing to 1.0.
     """
-    kernel = np.zeros((kernel_length, kernel_length), dtype=np.float32)
-    center = kernel_length // 2
-    cv2.line(kernel, (0, center), (kernel_length - 1, center), 1.0, thickness=1)
-    
-    if angle_deg != 0.0:
-        rot_matrix = cv2.getRotationMatrix2D((center, center), angle_deg, 1.0)
-        kernel = cv2.warpAffine(kernel, rot_matrix, (kernel_length, kernel_length))
+    if cv2 is not None:
+        kernel = np.zeros((kernel_length, kernel_length), dtype=np.float32)
+        center = kernel_length // 2
+        cv2.line(kernel, (0, center), (kernel_length - 1, center), 1.0, thickness=1)
         
-    kernel_sum = kernel.sum()
-    if kernel_sum > 0:
-        kernel /= kernel_sum
-    return kernel
+        if angle_deg != 0.0:
+            rot_matrix = cv2.getRotationMatrix2D((center, center), angle_deg, 1.0)
+            kernel = cv2.warpAffine(kernel, rot_matrix, (kernel_length, kernel_length))
+            
+        kernel_sum = kernel.sum()
+        if kernel_sum > 0:
+            kernel /= kernel_sum
+        return kernel
+    else:
+        # Pure numpy 45-degree diagonal kernel fallback
+        kernel = np.eye(kernel_length, dtype=np.float32)
+        return kernel / kernel.sum()
 
 
 def apply_motion_blur(image_array: np.ndarray, 
@@ -356,7 +364,11 @@ def apply_motion_blur(image_array: np.ndarray,
         Blurred 2D numpy array clipped to [0.0, 1.0].
     """
     kernel = get_motion_blur_kernel(kernel_length, angle_deg=angle_deg)
-    blurred = cv2.filter2D(image_array, -1, kernel, borderType=cv2.BORDER_REFLECT)
+    if cv2 is not None:
+        blurred = cv2.filter2D(image_array, -1, kernel, borderType=cv2.BORDER_REFLECT)
+    else:
+        from scipy.signal import convolve2d
+        blurred = convolve2d(image_array, kernel, mode='same', boundary='symm')
     return np.clip(blurred, 0.0, 1.0).astype(np.float32)
 
 

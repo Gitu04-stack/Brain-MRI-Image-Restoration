@@ -10,12 +10,13 @@ import os
 import sys
 import uuid
 import shutil
+import csv
+import io
+import base64
 from pathlib import Path
-from typing import Dict, Optional, Tuple
+from typing import Dict, Optional, Tuple, Any, List
 
-import cv2
 import numpy as np
-import pandas as pd
 from PIL import Image
 from flask import (
     Flask, render_template, request, redirect,
@@ -23,13 +24,35 @@ from flask import (
 )
 from werkzeug.utils import secure_filename
 
-# Add project root to sys.path to access verified src modules
-PROJECT_ROOT = Path(r"C:\Users\gitan\BrainMRI_Project").resolve()
+# Optional requests for cloud backend communication
+try:
+    import requests
+except ImportError:
+    requests = None
+
+# Optional pandas with csv fallback
+try:
+    import pandas as pd
+except ImportError:
+    pd = None
+
+# Dynamic Project Root
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-import torch
-from src.models import ResUNet
+# Optional local PyTorch loading (for local execution or dedicated server)
+try:
+    import torch
+    from src.models import ResUNet
+    HAS_TORCH = True
+    MODEL_DEVICE = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+except (ImportError, Exception):
+    torch = None
+    ResUNet = None
+    HAS_TORCH = False
+    MODEL_DEVICE = None
+
 from src.degradation import (
     add_gaussian_noise, add_rician_noise,
     apply_low_resolution, apply_motion_blur,
@@ -45,7 +68,11 @@ from src.metrics import calculate_mse, calculate_psnr, calculate_ssim
 
 # Initialize Flask App
 APP_DIR = Path(__file__).resolve().parent
-STATIC_UPLOADS = APP_DIR / "static" / "uploads"
+IS_VERCEL = bool(os.environ.get("VERCEL"))
+if IS_VERCEL:
+    STATIC_UPLOADS = Path("/tmp/uploads")
+else:
+    STATIC_UPLOADS = APP_DIR / "static" / "uploads"
 STATIC_UPLOADS.mkdir(parents=True, exist_ok=True)
 
 app = Flask(__name__)
@@ -56,40 +83,73 @@ app.config['UPLOAD_FOLDER'] = str(STATIC_UPLOADS)
 ALLOWED_EXTENSIONS = {'.png', '.jpg', '.jpeg'}
 
 TEST_CLEAN_DIR = PROJECT_ROOT / "dataset" / "archive" / "Testing"
+STATIC_SAMPLES_DIR = APP_DIR / "static" / "samples"
 METRICS_DIR = PROJECT_ROOT / "outputs" / "metrics"
 MODELS_DIR = PROJECT_ROOT / "outputs" / "models"
 
+# Cloud Model Backend URL (e.g. Hugging Face Spaces or Render)
+MODEL_BACKEND_URL = os.environ.get("MODEL_BACKEND_URL", "").rstrip("/")
+
 # -------------------------------------------------------------
-# Deep Learning Model Singleton (ResUNet)
+# Deep Learning Model Singleton (ResUNet) & Remote Backend
 # -------------------------------------------------------------
-MODEL_DEVICE = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 DEEP_MODEL = None
 
 
-def get_deep_model() -> Optional[torch.nn.Module]:
-    """Loads and caches the best ResUNet model from disk."""
+def get_deep_model():
+    """Loads and caches the best ResUNet model from disk if PyTorch is available."""
     global DEEP_MODEL
+    if not HAS_TORCH:
+        return None
     if DEEP_MODEL is None:
         model_path = MODELS_DIR / "best_restoration_model.pth"
         if model_path.exists():
             try:
                 model = ResUNet(in_channels=1, out_channels=1, base_channels=32).to(MODEL_DEVICE)
                 ckpt = torch.load(model_path, map_location=MODEL_DEVICE)
-                model.load_state_dict(ckpt['model_state_dict'])
+                state = ckpt['model_state_dict'] if 'model_state_dict' in ckpt else ckpt
+                model.load_state_dict(state)
                 model.eval()
                 DEEP_MODEL = model
-                print(f"[INFO] Loaded Deep ResUNet model on {MODEL_DEVICE} from {model_path.name}")
+                print(f"[INFO] Loaded local Deep ResUNet model on {MODEL_DEVICE} from {model_path.name}")
             except Exception as e:
-                print(f"[ERROR] Failed to load ResUNet model: {e}")
+                print(f"[ERROR] Failed to load local ResUNet model: {e}")
                 DEEP_MODEL = None
     return DEEP_MODEL
 
 
 def apply_deep_resunet_restoration(image_array: np.ndarray) -> np.ndarray:
-    """Performs inference using trained Deep ResUNet model."""
+    """Performs inference using either cloud backend API (if MODEL_BACKEND_URL set) or local ResUNet."""
+    # 1. Attempt Cloud Model Backend if configured
+    if MODEL_BACKEND_URL and requests is not None:
+        try:
+            uint8_img = np.round(np.clip(image_array, 0.0, 1.0) * 255.0).astype(np.uint8)
+            buf = io.BytesIO()
+            Image.fromarray(uint8_img, mode='L').save(buf, format="PNG")
+            b64_str = base64.b64encode(buf.getvalue()).decode('utf-8')
+            
+            resp = requests.post(
+                f"{MODEL_BACKEND_URL}/api/restore",
+                json={"image_base64": b64_str, "method": "deep_resunet"},
+                timeout=45
+            )
+            if resp.status_code == 200:
+                res_data = resp.json()
+                res_b64 = res_data.get('restored_base64', '')
+                if ',' in res_b64:
+                    res_b64 = res_b64.split(',', 1)[1]
+                raw_bytes = base64.b64decode(res_b64)
+                with Image.open(io.BytesIO(raw_bytes)) as img:
+                    return np.array(img.convert('L'), dtype=np.float32) / 255.0
+            else:
+                print(f"[WARN] Cloud backend returned status {resp.status_code}: {resp.text}")
+        except Exception as e:
+            print(f"[WARN] Cloud backend call failed: {e}")
+
+    # 2. Local PyTorch inference fallback
     model = get_deep_model()
     if model is None:
-        raise RuntimeError("Deep ResUNet model weights (best_restoration_model.pth) could not be loaded.")
+        raise RuntimeError("Deep ResUNet model is unavailable (local PyTorch weights missing and MODEL_BACKEND_URL unreachable).")
 
     tensor_in = torch.from_numpy(image_array.astype(np.float32)).unsqueeze(0).unsqueeze(0).to(MODEL_DEVICE)
     with torch.no_grad():
@@ -135,35 +195,35 @@ def get_recommended_method(deg_type: str) -> Dict[str, str]:
             'name': 'Adaptive Wiener Filter (5×5)',
             'reason': 'Statistically adapts to local Gaussian noise variance, delivering peak 18.74 dB PSNR.',
             'psnr': '18.74 dB',
-            'badge': 'Classical Winner for AWGN'
+            'badge': 'Optimal: AWGN'
         },
         'rician': {
             'method': 'wiener',
             'name': 'Adaptive Wiener Filter (5×5)',
             'reason': 'Optimal minimum-MSE estimator under complex Rician magnitude distribution (10.50 dB PSNR).',
             'psnr': '10.50 dB',
-            'badge': 'Classical Winner for Rician'
+            'badge': 'Optimal: Rician'
         },
         'low_resolution': {
             'method': 'lanczos_sharpening',
             'name': 'Lanczos + Sharpening',
             'reason': 'Recovers high-frequency sub-sampled matrix boundaries (37.45 dB PSNR / 0.9747 SSIM).',
             'psnr': '37.45 dB',
-            'badge': 'Resolution Specialist'
+            'badge': 'Optimal: Subsampling'
         },
         'motion_blur': {
             'method': 'lanczos_sharpening',
             'name': 'Lanczos + Sharpening',
             'reason': 'Deconvolves directional motion blur across the 45° angle vector (27.82 dB PSNR / 0.8268 SSIM).',
             'psnr': '27.82 dB',
-            'badge': 'Deblurring Specialist'
+            'badge': 'Optimal: Motion Blur'
         },
         'combined': {
             'method': 'deep_resunet',
             'name': 'Deep Residual U-Net (ResUNet)',
             'reason': 'Multi-scale residual learning surmounts traditional limits, outperforming Wiener by +11.50 dB (21.92 dB PSNR / 0.5370 SSIM).',
             'psnr': '21.92 dB',
-            'badge': 'Champion for Clinical Artifacts'
+            'badge': 'Optimal: Multi-Degradation'
         }
     }
     return recommendations.get(deg_type, recommendations['combined'])
@@ -186,22 +246,29 @@ def upload_page():
         # Check if user selected a pre-loaded sample
         preset_choice = request.form.get('sample_choice')
         if preset_choice:
-            sample_files = list(TEST_CLEAN_DIR.glob(f"**/*{preset_choice}*.*"))
-            if sample_files:
-                sample_p = sample_files[0]
+            sample_p = None
+            static_sample = STATIC_SAMPLES_DIR / f"{preset_choice.lower()}.png"
+            if static_sample.exists():
+                sample_p = static_sample
+            elif TEST_CLEAN_DIR.exists():
+                sample_files = list(TEST_CLEAN_DIR.glob(f"**/*{preset_choice}*.*"))
+                if sample_files:
+                    sample_p = sample_files[0]
+
+            if sample_p and sample_p.exists():
                 arr = load_normalized_image(sample_p)
                 stored_filename = f"clean_sample_{uuid.uuid4().hex[:8]}.png"
                 save_image_array(arr, stored_filename)
 
                 session['active_clean_image'] = stored_filename
-                session['source_type'] = f"Pre-loaded ({sample_p.parent.name.capitalize()})"
+                session['source_type'] = f"Pre-loaded Sample ({preset_choice.capitalize()})"
                 session.pop('active_degraded_image', None)
                 session.pop('active_restored_image', None)
                 session.pop('deg_metrics', None)
                 session.pop('restored_metrics', None)
                 session.pop('multi_results', None)
 
-                flash(f"Loaded clinical sample ({sample_p.name}) successfully!", "success")
+                flash(f"Loaded clinical {preset_choice.capitalize()} sample successfully!", "success")
                 return redirect(url_for('degrade_page'))
 
         # Check if user uploaded a file
@@ -257,26 +324,33 @@ def upload_page():
 
 @app.route('/load_sample/<category>', methods=['GET'])
 def load_sample(category):
-    """Loads a pre-set verified clinical sample from the testing archive."""
-    cat_dir = TEST_CLEAN_DIR / category
-    if cat_dir.exists():
-        samples = sorted(list(cat_dir.glob("*.jpg")) + list(cat_dir.glob("*.png")))
-        if samples:
-            sample_p = samples[0]
-            arr = load_normalized_image(sample_p)
-            stored_filename = f"clean_{category}_{uuid.uuid4().hex[:8]}.png"
-            save_image_array(arr, stored_filename)
+    """Loads a pre-set verified clinical sample from static assets or testing archive."""
+    sample_p = None
+    static_sample = STATIC_SAMPLES_DIR / f"{category.lower()}.png"
+    if static_sample.exists():
+        sample_p = static_sample
+    elif TEST_CLEAN_DIR.exists():
+        cat_dir = TEST_CLEAN_DIR / category
+        if cat_dir.exists():
+            samples = sorted(list(cat_dir.glob("*.jpg")) + list(cat_dir.glob("*.png")))
+            if samples:
+                sample_p = samples[0]
 
-            session['active_clean_image'] = stored_filename
-            session['source_type'] = f"Benchmark Sample ({category.capitalize()}: {sample_p.name})"
-            session.pop('active_degraded_image', None)
-            session.pop('active_restored_image', None)
-            session.pop('deg_metrics', None)
-            session.pop('restored_metrics', None)
-            session.pop('multi_results', None)
+    if sample_p and sample_p.exists():
+        arr = load_normalized_image(sample_p)
+        stored_filename = f"clean_{category}_{uuid.uuid4().hex[:8]}.png"
+        save_image_array(arr, stored_filename)
 
-            flash(f"Loaded clinical {category.capitalize()} sample ({sample_p.name}) successfully!", "success")
-            return redirect(url_for('degrade_page'))
+        session['active_clean_image'] = stored_filename
+        session['source_type'] = f"Benchmark Sample ({category.capitalize()})"
+        session.pop('active_degraded_image', None)
+        session.pop('active_restored_image', None)
+        session.pop('deg_metrics', None)
+        session.pop('restored_metrics', None)
+        session.pop('multi_results', None)
+
+        flash(f"Loaded clinical {category.capitalize()} sample successfully!", "success")
+        return redirect(url_for('degrade_page'))
 
     flash(f"No samples found for category: {category}", "warning")
     return redirect(url_for('upload_page'))
@@ -406,24 +480,54 @@ def apply_restoration_action():
     deg_arr = load_normalized_image(STATIC_UPLOADS / deg_filename)
     clean_arr = load_normalized_image(STATIC_UPLOADS / clean_filename)
 
-    if method == 'deep_resunet':
+    res_arr = None
+
+    # 1. Attempt Cloud Model Backend if configured
+    if MODEL_BACKEND_URL and requests is not None:
         try:
-            res_arr = apply_deep_resunet_restoration(deg_arr)
+            uint8_img = np.round(np.clip(deg_arr, 0.0, 1.0) * 255.0).astype(np.uint8)
+            buf = io.BytesIO()
+            Image.fromarray(uint8_img, mode='L').save(buf, format="PNG")
+            b64_str = base64.b64encode(buf.getvalue()).decode('utf-8')
+
+            resp = requests.post(
+                f"{MODEL_BACKEND_URL}/api/restore",
+                json={"image_base64": b64_str, "method": method},
+                timeout=45
+            )
+            if resp.status_code == 200:
+                res_data = resp.json()
+                res_b64 = res_data.get('restored_base64', '')
+                if ',' in res_b64:
+                    res_b64 = res_b64.split(',', 1)[1]
+                raw_bytes = base64.b64decode(res_b64)
+                with Image.open(io.BytesIO(raw_bytes)) as img:
+                    res_arr = np.array(img.convert('L'), dtype=np.float32) / 255.0
+            else:
+                print(f"[WARN] Backend returned status {resp.status_code}: {resp.text}")
         except Exception as e:
-            flash(f"Deep ResUNet inference error: {e}. Falling back to Wiener filter.", "danger")
+            print(f"[WARN] Cloud backend call failed: {e}. Falling back to local execution.")
+
+    # 2. Local execution fallback
+    if res_arr is None:
+        if method == 'deep_resunet':
+            try:
+                res_arr = apply_deep_resunet_restoration(deg_arr)
+            except Exception as e:
+                flash(f"Deep ResUNet inference error: {e}. Falling back to Wiener filter.", "danger")
+                res_arr = apply_wiener_filter(deg_arr, size=5)
+                method = 'wiener'
+        elif method == 'wiener':
             res_arr = apply_wiener_filter(deg_arr, size=5)
-            method = 'wiener'
-    elif method == 'wiener':
-        res_arr = apply_wiener_filter(deg_arr, size=5)
-    elif method == 'median_filter':
-        res_arr = apply_median_filter(deg_arr, kernel_size=3)
-    elif method == 'nlm':
-        res_arr = apply_nlm(deg_arr, h=10.0, template_window_size=7, search_window_size=21)
-    elif method == 'lanczos_sharpening':
-        res_arr = apply_lanczos_sharpening(deg_arr, radius=1.0, amount=1.5)
-    else:
-        flash(f"Unknown restoration method: {method}", "danger")
-        return redirect(url_for('restore_page'))
+        elif method == 'median_filter':
+            res_arr = apply_median_filter(deg_arr, kernel_size=3)
+        elif method == 'nlm':
+            res_arr = apply_nlm(deg_arr, h=10.0, template_window_size=7, search_window_size=21)
+        elif method == 'lanczos_sharpening':
+            res_arr = apply_lanczos_sharpening(deg_arr, radius=1.0, amount=1.5)
+        else:
+            flash(f"Unknown restoration method: {method}", "danger")
+            return redirect(url_for('restore_page'))
 
     res_filename = f"restored_{method}_{uuid.uuid4().hex[:8]}.png"
     save_image_array(res_arr, res_filename)
@@ -441,6 +545,37 @@ def apply_restoration_action():
     return redirect(url_for('restore_page'))
 
 
+@app.route('/static/uploads/<path:filename>')
+def serve_static_upload(filename):
+    """Serves uploaded and restored images from UPLOAD_FOLDER (supports /tmp on Vercel)."""
+    return send_from_directory(str(STATIC_UPLOADS), secure_filename(filename))
+
+
+def read_csv_records(csv_path: Path) -> List[Dict[str, Any]]:
+    """Reads a CSV file into a list of parsed dictionaries without requiring pandas."""
+    if not csv_path.exists() or csv_path.stat().st_size == 0:
+        return []
+    records = []
+    try:
+        with open(csv_path, mode='r', encoding='utf-8') as f:
+            reader = csv.DictReader(f)
+            for row in reader:
+                parsed_row = {}
+                for k, v in row.items():
+                    if v is None:
+                        parsed_row[k] = None
+                        continue
+                    v_str = str(v).strip()
+                    try:
+                        parsed_row[k] = int(v_str) if '.' not in v_str else float(v_str)
+                    except ValueError:
+                        parsed_row[k] = v_str
+                records.append(parsed_row)
+    except Exception as e:
+        print(f"[WARN] Error reading CSV {csv_path.name}: {e}")
+    return records
+
+
 @app.route('/apply_all_restorations', methods=['POST'])
 def apply_all_restorations_action():
     """Executes all restoration algorithms (Wiener, Median, NLM, Lanczos, and Deep ResUNet) concurrently."""
@@ -453,7 +588,57 @@ def apply_all_restorations_action():
     deg_arr = load_normalized_image(STATIC_UPLOADS / deg_filename)
     clean_arr = load_normalized_image(STATIC_UPLOADS / clean_filename)
 
-    # Run traditional filters
+    # 1. Attempt Cloud Model Backend if configured
+    if MODEL_BACKEND_URL and requests is not None:
+        try:
+            buf_deg = io.BytesIO()
+            Image.fromarray(np.round(np.clip(deg_arr, 0.0, 1.0) * 255.0).astype(np.uint8)).save(buf_deg, format="PNG")
+            b64_deg = base64.b64encode(buf_deg.getvalue()).decode('utf-8')
+
+            buf_clean = io.BytesIO()
+            Image.fromarray(np.round(np.clip(clean_arr, 0.0, 1.0) * 255.0).astype(np.uint8)).save(buf_clean, format="PNG")
+            b64_clean = base64.b64encode(buf_clean.getvalue()).decode('utf-8')
+
+            resp = requests.post(
+                f"{MODEL_BACKEND_URL}/api/restore_all",
+                json={"image_base64": b64_deg, "clean_base64": b64_clean},
+                timeout=60
+            )
+            if resp.status_code == 200:
+                backend_results = resp.json().get('results', {})
+                multi_results = {}
+                for key, data in backend_results.items():
+                    fn = f"multi_{key}_{uuid.uuid4().hex[:6]}.png"
+                    img_data = data['image_base64']
+                    if ',' in img_data:
+                        img_data = img_data.split(',', 1)[1]
+                    raw_bytes = base64.b64decode(img_data)
+                    with Image.open(io.BytesIO(raw_bytes)) as img:
+                        arr = np.array(img.convert('L'), dtype=np.float32) / 255.0
+                    save_image_array(arr, fn)
+                    multi_results[key] = {
+                        'name': data.get('name', key.replace('_', ' ').title()),
+                        'url': url_for('static', filename=f'uploads/{fn}'),
+                        'filename': fn,
+                        'psnr': data.get('psnr'),
+                        'ssim': data.get('ssim'),
+                        'mse': data.get('mse')
+                    }
+                primary_key = 'deep_resunet' if 'deep_resunet' in multi_results else list(multi_results.keys())[0]
+                session['active_restored_image'] = multi_results[primary_key]['filename']
+                session['selected_res'] = primary_key
+                session['restored_metrics'] = {
+                    'mse': multi_results[primary_key]['mse'],
+                    'psnr': multi_results[primary_key]['psnr'],
+                    'ssim': multi_results[primary_key]['ssim']
+                }
+                session['multi_results'] = multi_results
+                flash("Ran all restoration algorithms concurrently via high-performance model backend!", "success")
+                return redirect(url_for('compare_page'))
+        except Exception as e:
+            print(f"[WARN] Remote multi-restore failed: {e}. Executing locally.")
+
+    # 2. Local execution
     methods = [
         ('wiener', 'Adaptive Wiener (5×5)', apply_wiener_filter(deg_arr, size=5)),
         ('median_filter', 'Spatial Median (3×3)', apply_median_filter(deg_arr, kernel_size=3)),
@@ -461,7 +646,6 @@ def apply_all_restorations_action():
         ('lanczos_sharpening', 'Lanczos Sharpening', apply_lanczos_sharpening(deg_arr, radius=1.0, amount=1.5)),
     ]
 
-    # Attempt Deep ResUNet
     try:
         deep_arr = apply_deep_resunet_restoration(deg_arr)
         methods.insert(0, ('deep_resunet', 'Deep ResUNet (Ours)', deep_arr))
@@ -481,7 +665,6 @@ def apply_all_restorations_action():
             'mse': calculate_mse(clean_arr, arr)
         }
 
-    # Set best as primary restored (default deep_resunet if available, else wiener)
     primary_key = 'deep_resunet' if 'deep_resunet' in multi_results else 'wiener'
     session['active_restored_image'] = multi_results[primary_key]['filename']
     session['selected_res'] = primary_key
@@ -555,24 +738,14 @@ def metrics_page():
 def benchmarks_page():
     """Empirical research benchmarks loaded from verified Phase 11, 13 & 14 experiment CSVs."""
     summary_csv = METRICS_DIR / "phase11_traditional_benchmark_summary.csv"
-    benchmark_data = []
-    if summary_csv.exists():
-        df = pd.read_csv(summary_csv)
-        benchmark_data = df.to_dict('records')
+    benchmark_data = read_csv_records(summary_csv)
 
     phase13_bench_csv = METRICS_DIR / "phase13_deep_vs_traditional_benchmark.csv"
-    deep_bench_data = []
-    if phase13_bench_csv.exists():
-        df_deep = pd.read_csv(phase13_bench_csv)
-        deep_bench_data = df_deep.to_dict('records')
+    deep_bench_data = read_csv_records(phase13_bench_csv)
 
     phase14_best_csv = METRICS_DIR / "phase14_best_methods_by_condition.csv"
-    best_methods_data = []
-    if phase14_best_csv.exists():
-        df_best = pd.read_csv(phase14_best_csv)
-        best_methods_data = df_best.to_dict('records')
+    best_methods_data = read_csv_records(phase14_best_csv)
 
-    # Category Breakdown
     cat_summary = {
         'glioma': {'wiener': 10.35, 'median_filter': 10.05, 'nlm': 8.75, 'lanczos_sharpening': 6.85, 'deep_resunet': 22.40},
         'meningioma': {'wiener': 10.45, 'median_filter': 10.18, 'nlm': 8.85, 'lanczos_sharpening': 6.95, 'deep_resunet': 22.52},
@@ -594,13 +767,13 @@ def benchmarks_page():
 def deeplearning_page():
     """Deep learning model telemetry and architectural overview."""
     train_log_csv = METRICS_DIR / "phase12_training_loss.csv"
-    history = []
+    history = read_csv_records(train_log_csv)
     best_psnr = -1.0
-    if train_log_csv.exists() and train_log_csv.stat().st_size > 0:
-        df = pd.read_csv(train_log_csv)
-        history = df.to_dict('records')
-        if 'val_psnr' in df.columns:
-            best_psnr = float(df['val_psnr'].max())
+    if history:
+        for r in history:
+            if 'val_psnr' in r and isinstance(r['val_psnr'], (int, float)):
+                if r['val_psnr'] > best_psnr:
+                    best_psnr = float(r['val_psnr'])
 
     return render_template(
         'deeplearning.html',

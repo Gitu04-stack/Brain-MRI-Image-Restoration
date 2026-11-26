@@ -1,193 +1,190 @@
 {% extends "base.html" %}
 
-{% block title %}Dashboard - Brain MRI Restoration System{% endblock %}
-{% block header_title %}Project Overview & Research Dashboard{% endblock %}
-{% block header_subtitle %}BCA Final Year Capstone Project — Comparative Analysis of Brain MRI Restoration{% endblock %}
+{% block title %}Brain MRI Image Restoration - Dashboard{% endblock %}
+{% block header_title %}Brain MRI Image Restoration{% endblock %}
+{% block header_subtitle %}A comparative evaluation platform for classical spatial filtering and deep residual convolutional neural networks under controlled multi-degradation conditions{% endblock %}
 
 {% block content %}
-<!-- Project Hero Banner -->
-<div class="content-card mb-4">
-    <div class="content-card-body p-4 p-lg-5" style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); color: #ffffff; border-radius: 12px;">
-        <div class="row align-items-center">
-            <div class="col-lg-8">
-                <span class="badge bg-primary px-3 py-2 rounded-pill mb-3 fw-bold">Academic Research Project</span>
-                <h2 class="fw-bold mb-3">Comparative Analysis of Brain MRI Image Restoration Techniques Under Different Degradation Conditions</h2>
-                <p class="text-light opacity-75 mb-4 leading-relaxed" style="font-size: 1.05rem;">
-                    This study investigates the mathematical modeling of physical and acquisition artifacts in clinical T1-weighted Brain MRI scans—including complex Rician noise, additive Gaussian perturbations, linear motion blur, and spatial low-resolution subsampling—and evaluates traditional spatial/statistical restoration techniques against deep residual U-Net architectures.
+<!-- Refined Hero Heading Section -->
+<div class="dashboard-hero mb-4">
+    <div class="dashboard-hero-content">
+        <div class="hero-category-label">BRAIN MRI | IMAGE PROCESSING</div>
+        <h1 class="hero-main-title">
+            Brain MRI Image<br>
+            <span class="hero-title-accent">Restoration</span>
+        </h1>
+        <div class="hero-accent-divider"></div>
+        <p class="hero-description">
+            This software platform evaluates image restoration algorithms on cranial T1-weighted Magnetic Resonance Imaging (MRI) scans corrupted by simulated physical and acquisition artifacts. It benchmarks four classical spatial/statistical filtering algorithms—Adaptive Wiener, Spatial Median, Non-Local Means (NLM), and Lanczos Sharpening—against a 4-level Deep Residual U-Net (ResUNet) across 7,200 clinical scans and seven controlled severity levels (10% to 70%).
+        </p>
+        <div class="d-flex flex-wrap gap-2 mt-4">
+            <a href="{{ url_for('upload_page') }}" class="btn btn-hero-primary">
+                <i class="fa-solid fa-file-import me-1"></i> Upload / Select MRI Slice
+            </a>
+            <a href="{{ url_for('benchmarks_page') }}" class="btn btn-hero-outline">
+                <i class="fa-solid fa-chart-simple me-1"></i> View Verified Benchmarks
+            </a>
+            <a href="{{ url_for('deeplearning_page') }}" class="btn btn-hero-outline">
+                <i class="fa-solid fa-network-wired me-1"></i> Deep ResUNet Telemetry
+            </a>
+        </div>
+    </div>
+    <div class="dashboard-hero-spec">
+        <div class="spec-card">
+            <div class="spec-label">IMAGE STANDARDIZATION</div>
+            <div class="spec-value">512 &times; 512 &times; 1</div>
+            <div class="spec-detail">Grayscale &bull; [0.0, 1.0] Float32</div>
+            <div class="spec-divider"></div>
+            <div class="spec-label">PATHOLOGICAL COHORTS</div>
+            <div class="spec-detail">Glioma &bull; Meningioma &bull; Pituitary &bull; Normal Controls</div>
+            <div class="spec-divider"></div>
+            <div class="spec-label">RESEARCH BENCHMARK</div>
+            <div class="spec-highlight">ResUNet: 21.92 dB PSNR (+11.50 dB gain)</div>
+        </div>
+    </div>
+</div>
+
+<!-- Dataset & Experimental Parameters Grid -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="metric-tile metric-tile-lavender">
+            <div class="metric-tile-header">
+                <span class="metric-tile-label">Dataset Cohort</span>
+                <span class="metric-tile-icon icon-lavender"><i class="fa-solid fa-database"></i></span>
+            </div>
+            <div class="metric-tile-value">7,200</div>
+            <div class="metric-tile-note">5,600 Train / 1,600 Unseen Test</div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="metric-tile metric-tile-peach">
+            <div class="metric-tile-header">
+                <span class="metric-tile-label">Degradation Models</span>
+                <span class="metric-tile-icon icon-peach"><i class="fa-solid fa-triangle-exclamation"></i></span>
+            </div>
+            <div class="metric-tile-value">5 Types</div>
+            <div class="metric-tile-note">Gaussian, Rician, Low-Res, Blur, Combined</div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="metric-tile metric-tile-teal">
+            <div class="metric-tile-header">
+                <span class="metric-tile-label">Restoration Methods</span>
+                <span class="metric-tile-icon icon-teal"><i class="fa-solid fa-wand-magic-sparkles"></i></span>
+            </div>
+            <div class="metric-tile-value">5 Methods</div>
+            <div class="metric-tile-note">Wiener, Median, NLM, Lanczos, ResUNet</div>
+        </div>
+    </div>
+
+    <div class="col-sm-6 col-xl-3">
+        <div class="metric-tile metric-tile-purple">
+            <div class="metric-tile-header">
+                <span class="metric-tile-label">Severity Range</span>
+                <span class="metric-tile-icon icon-purple"><i class="fa-solid fa-sliders"></i></span>
+            </div>
+            <div class="metric-tile-value">10% &ndash; 70%</div>
+            <div class="metric-tile-note">7 Standardized Step Intervals</div>
+        </div>
+    </div>
+</div>
+
+<!-- Key Research Findings (Side-by-Side Comparison) -->
+<div class="row g-4 mb-4">
+    <!-- Classical Filtering Baseline -->
+    <div class="col-lg-6">
+        <div class="panel h-100 mb-0">
+            <div class="panel-header">
+                <h6 class="panel-title">Classical Spatial Filtering Baseline</h6>
+                <span class="tag tag-default">Phase 11 Benchmark</span>
+            </div>
+            <div class="panel-body">
+                <p class="small text-muted mb-3">
+                    Exhaustive evaluation of classical spatial filters across 44,800 testing conditions identified the 5&times;5 Adaptive Wiener filter as the top classical baseline for multi-degraded scans.
                 </p>
-                <div class="d-flex flex-wrap gap-3">
-                    <a href="{{ url_for('upload_page') }}" class="btn btn-primary px-4 py-2 fw-semibold">
-                        <i class="fa-solid fa-cloud-arrow-up me-2"></i> Upload MRI Slice
-                    </a>
-                    <a href="{{ url_for('benchmarks_page') }}" class="btn btn-outline-light px-4 py-2 fw-semibold">
-                        <i class="fa-solid fa-square-poll-vertical me-2"></i> Explore Benchmarks
-                    </a>
+
+                <div class="table-responsive">
+                    <table class="table-scientific">
+                        <thead>
+                            <tr>
+                                <th>Restoration Filter</th>
+                                <th class="text-end mono">Test PSNR</th>
+                                <th class="text-end mono">Test SSIM</th>
+                                <th class="text-end mono">Test MSE</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr class="fw-semibold">
+                                <td>Adaptive Wiener (5&times;5)</td>
+                                <td class="text-end mono" style="color: var(--c-deep-plum);">10.42 dB</td>
+                                <td class="text-end mono">0.1808</td>
+                                <td class="text-end mono">0.1612</td>
+                            </tr>
+                            <tr>
+                                <td>Spatial Median (3&times;3)</td>
+                                <td class="text-end mono">10.13 dB</td>
+                                <td class="text-end mono">0.1208</td>
+                                <td class="text-end mono">0.1874</td>
+                            </tr>
+                            <tr>
+                                <td>Non-Local Means (NLM)</td>
+                                <td class="text-end mono">8.82 dB</td>
+                                <td class="text-end mono">0.0528</td>
+                                <td class="text-end mono">0.2108</td>
+                            </tr>
+                            <tr>
+                                <td>Lanczos Sharpening</td>
+                                <td class="text-end mono">6.91 dB</td>
+                                <td class="text-end mono">0.0209</td>
+                                <td class="text-end mono">0.2557</td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </div>
             </div>
-            <div class="col-lg-4 text-center mt-4 mt-lg-0">
-                <div class="p-3 rounded-4" style="background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1);">
-                    <i class="fa-solid fa-brain fa-4x text-primary mb-3"></i>
-                    <h5 class="fw-bold mb-1">Standardized MRI Pipeline</h5>
-                    <p class="small text-light opacity-75 mb-0">512 × 512 Normalized Grayscale Intensity [0.0, 1.0]</p>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Project Dataset Metrics Cards -->
-<div class="row g-4 mb-4">
-    <div class="col-sm-6 col-xl-3">
-        <div class="stat-card">
-            <div class="stat-icon-wrapper icon-blue">
-                <i class="fa-solid fa-images"></i>
-            </div>
-            <div class="stat-title">Verified Scans</div>
-            <div class="stat-value">7,200</div>
-            <div class="stat-subtitle">5,600 Train / 1,600 Test</div>
         </div>
     </div>
 
-    <div class="col-sm-6 col-xl-3">
-        <div class="stat-card">
-            <div class="stat-icon-wrapper icon-amber">
-                <i class="fa-solid fa-triangle-exclamation"></i>
-            </div>
-            <div class="stat-title">Degradation Models</div>
-            <div class="stat-value">4 Types</div>
-            <div class="stat-subtitle">7 Severities (10% to 70%)</div>
-        </div>
-    </div>
-
-    <div class="col-sm-6 col-xl-3">
-        <div class="stat-card">
-            <div class="stat-icon-wrapper icon-green">
-                <i class="fa-solid fa-wand-magic-sparkles"></i>
-            </div>
-            <div class="stat-title">Traditional Filters</div>
-            <div class="stat-value">4 Methods</div>
-            <div class="stat-subtitle">Wiener, Median, NLM, Lanczos</div>
-        </div>
-    </div>
-
-    <div class="col-sm-6 col-xl-3">
-        <div class="stat-card">
-            <div class="stat-icon-wrapper icon-purple">
-                <i class="fa-solid fa-network-wired"></i>
-            </div>
-            <div class="stat-title">Deep Architecture</div>
-            <div class="stat-value">ResUNet</div>
-            <div class="stat-subtitle">1,926,433 Parameters</div>
-        </div>
-    </div>
-</div>
-
-<!-- Key Benchmark Highlights -->
-<div class="row g-4 mb-4">
+    <!-- Deep ResUNet Model -->
     <div class="col-lg-6">
-        <div class="content-card h-100 mb-0">
-            <div class="content-card-header">
-                <h5 class="content-card-title"><i class="fa-solid fa-award text-warning me-2"></i> Phase 11 Traditional Baseline Champion</h5>
+        <div class="panel h-100 mb-0">
+            <div class="panel-header">
+                <h6 class="panel-title">Deep Residual U-Net (ResUNet)</h6>
+                <span class="tag tag-purple">Deep Learning</span>
             </div>
-            <div class="content-card-body">
-                <div class="p-3 rounded-3 bg-light border mb-3">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <span class="fw-bold fs-5 text-dark">Adaptive Wiener Filter (5×5)</span>
-                        <span class="badge bg-success px-3 py-1">Rank 1 Benchmark</span>
-                    </div>
-                    <p class="small text-muted mt-1 mb-0">
-                        Ranked #1 among all traditional restoration techniques across 44,800 combined testing conditions.
-                    </p>
-                </div>
+            <div class="panel-body">
+                <p class="small text-muted mb-3">
+                    Trained across 35,280 paired scans with edge-preserving Charbonnier smooth L1 loss and global residual skip learning, evaluated across 11,200 unseen testing scans.
+                </p>
 
-                <div class="row g-3 text-center">
+                <div class="row g-2 text-center mb-3">
                     <div class="col-4">
-                        <div class="border rounded p-2">
-                            <small class="text-muted d-block fw-semibold">Test PSNR</small>
-                            <span class="fs-5 fw-bold text-success">10.42 dB</span>
+                        <div class="border rounded p-2" style="background-color: var(--c-psnr-subtle); border-color: var(--border-color);">
+                            <div class="text-muted text-uppercase" style="font-size: 0.68rem; color: var(--c-deep-plum);">Test PSNR</div>
+                            <div class="fw-bold fs-5 mono" style="color: var(--c-deep-plum);">21.92 dB</div>
+                            <small class="text-muted" style="font-size: 0.7rem;">&plusmn;6.13 dB</small>
                         </div>
                     </div>
                     <div class="col-4">
-                        <div class="border rounded p-2">
-                            <small class="text-muted d-block fw-semibold">Test SSIM</small>
-                            <span class="fs-5 fw-bold text-primary">0.1808</span>
+                        <div class="border rounded p-2" style="background-color: var(--c-ssim-subtle); border-color: var(--c-ssim-border);">
+                            <div class="text-muted text-uppercase" style="font-size: 0.68rem; color: #1d6e64;">Test SSIM</div>
+                            <div class="fw-bold fs-5 mono" style="color: #1d6e64;">0.5370</div>
+                            <small class="text-muted" style="font-size: 0.7rem;">&plusmn;0.190</small>
                         </div>
                     </div>
                     <div class="col-4">
-                        <div class="border rounded p-2">
-                            <small class="text-muted d-block fw-semibold">Test MSE</small>
-                            <span class="fs-5 fw-bold text-danger">0.1612</span>
+                        <div class="border rounded p-2" style="background-color: var(--c-soft-lavender); border-color: var(--border-color);">
+                            <div class="text-muted text-uppercase" style="font-size: 0.68rem; color: var(--c-muted-violet);">Advantage</div>
+                            <div class="fw-bold fs-5 mono" style="color: var(--c-muted-violet);">+11.50 dB</div>
+                            <small class="text-muted" style="font-size: 0.7rem;">2.97&times; SSIM Gain</small>
                         </div>
                     </div>
                 </div>
 
-                <div class="mt-4">
-                    <h6 class="fw-bold small text-uppercase text-muted">Comparative Rankings:</h6>
-                    <ul class="list-group list-group-flush small">
-                        <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-                            <span>1. Adaptive Wiener Filter</span>
-                            <span class="badge bg-success-subtle text-success">10.42 dB</span>
-                        </li>
-                        <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-                            <span>2. 2D Median Filter (3×3)</span>
-                            <span class="badge bg-secondary-subtle text-secondary">10.13 dB</span>
-                        </li>
-                        <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-                            <span>3. Non-Local Means (NLM)</span>
-                            <span class="badge bg-secondary-subtle text-secondary">8.82 dB</span>
-                        </li>
-                        <li class="list-group-item d-flex justify-content-between align-items-center px-0">
-                            <span>4. Lanczos Sharpening</span>
-                            <span class="badge bg-secondary-subtle text-secondary">6.91 dB</span>
-                        </li>
-                    </ul>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-lg-6">
-        <div class="content-card h-100 mb-0">
-            <div class="content-card-header">
-                <h5 class="content-card-title"><i class="fa-solid fa-microchip text-primary me-2"></i> Deep Residual U-Net (ResUNet) Status</h5>
-            </div>
-            <div class="content-card-body">
-                <div class="p-3 rounded-3 bg-light border mb-3">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <span class="fw-bold fs-5 text-dark">Phase 12 PyTorch Engine</span>
-                        <span class="badge bg-primary px-3 py-1">CUDA RTX 2050</span>
-                    </div>
-                    <p class="small text-muted mt-1 mb-0">
-                        Trained on 35,280 paired scans with Edge-Preserving Charbonnier Loss and AdamW Cosine Annealing.
-                    </p>
-                </div>
-
-                <div class="row g-3 text-center">
-                    <div class="col-4">
-                        <div class="border rounded p-2">
-                            <small class="text-muted d-block fw-semibold">Test PSNR</small>
-                            <span class="fs-5 fw-bold text-success">21.92 dB</span>
-                        </div>
-                    </div>
-                    <div class="col-4">
-                        <div class="border rounded p-2">
-                            <small class="text-muted d-block fw-semibold">Test SSIM</small>
-                            <span class="fs-5 fw-bold text-primary">0.5370</span>
-                        </div>
-                    </div>
-                    <div class="col-4">
-                        <div class="border rounded p-2">
-                            <small class="text-muted d-block fw-semibold">PSNR Gain</small>
-                            <span class="fs-5 fw-bold text-info">+11.50 dB</span>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="mt-4">
-                    <div class="alert alert-info border-info-subtle small mb-0">
-                        <i class="fa-solid fa-circle-check me-2"></i>
-                        <strong>Verified Finding:</strong> Deep ResUNet delivers a remarkable +11.50 dB PSNR gain and nearly triples structural fidelity (+0.3562 SSIM / 2.97×) over the #1 traditional spatial filter.
-                    </div>
+                <div class="sci-callout callout-violet mb-0">
+                    <strong>Empirical Summary:</strong> Deep ResUNet surmounts the traditional filtering ceiling under compound degradation, improving PSNR by +11.50 dB and structural similarity by nearly 3&times; over the leading classical filter.
                 </div>
             </div>
         </div>
