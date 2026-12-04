@@ -975,7 +975,7 @@ body {
   .app-sidebar.show {
     left: 0;
   }
-  .dashboard-hero {
+  .dashboard-hero {f
     flex-direction: column;
     padding: 1.75rem;
     gap: 1.5rem;
