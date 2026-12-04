@@ -75,7 +75,7 @@ MODEL_DEVICE = (
 DEEP_MODEL = None
 
 
-def get_deep_model() -> Optional[torch.nn.Module]:
+def get_deep_model():
     """Loads and caches the best ResUNet model from disk."""
     global DEEP_MODEL
 
