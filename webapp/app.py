@@ -24,12 +24,18 @@ from flask import (
 from werkzeug.utils import secure_filename
 
 # Add project root to sys.path to access verified src modules
-PROJECT_ROOT = Path(r"C:\Users\gitan\BrainMRI_Project").resolve()
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-import torch
-from src.models import ResUNet
+try:
+    import torch
+    from src.models import ResUNet
+    TORCH_AVAILABLE = True
+except ImportError:
+    torch = None
+    ResUNet = None
+    TORCH_AVAILABLE = False
 from src.degradation import (
     add_gaussian_noise, add_rician_noise,
     apply_low_resolution, apply_motion_blur,
@@ -62,13 +68,19 @@ MODELS_DIR = PROJECT_ROOT / "outputs" / "models"
 # -------------------------------------------------------------
 # Deep Learning Model Singleton (ResUNet)
 # -------------------------------------------------------------
-MODEL_DEVICE = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+MODEL_DEVICE = (
+    torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+    if TORCH_AVAILABLE else None
+)
 DEEP_MODEL = None
 
 
 def get_deep_model() -> Optional[torch.nn.Module]:
     """Loads and caches the best ResUNet model from disk."""
     global DEEP_MODEL
+
+    if not TORCH_AVAILABLE:
+        return None
     if DEEP_MODEL is None:
         model_path = MODELS_DIR / "best_restoration_model.pth"
         if model_path.exists():
