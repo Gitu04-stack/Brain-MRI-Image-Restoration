@@ -5,6 +5,10 @@ requires-python = ">=3.10"
 dependencies = [
     "flask",
     "opencv-python-headless>=4.8.0",
+    "pandas>=2.0.0",
+    "scikit-image",
+    "scipy",
+    "Pillow",
 ]
 
 [tool.vercel]
