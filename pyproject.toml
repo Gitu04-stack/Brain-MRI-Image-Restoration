@@ -1,2 +1,11 @@
+[project]
+name = "brain-mri-image-restoration"
+version = "1.0.0"
+requires-python = ">=3.10"
+dependencies = [
+    "flask",
+    "opencv-python-headless>=4.8.0",
+]
+
 [tool.vercel]
 entrypoint = "webapp.app:app"
