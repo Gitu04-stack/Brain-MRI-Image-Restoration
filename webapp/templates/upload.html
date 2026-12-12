@@ -1,36 +1,36 @@
 {% extends "base.html" %}
 
-{% block title %}Image Upload - Brain MRI Restoration System{% endblock %}
-{% block header_title %}MRI Slice Upload & Data Intake{% endblock %}
-{% block header_subtitle %}Upload a clean clinical T1-weighted MRI slice (PNG/JPG) for restoration analysis{% endblock %}
+{% block title %}Brain MRI Image Restoration - Image Upload{% endblock %}
+{% block header_title %}Image Upload & Data Intake{% endblock %}
+{% block header_subtitle %}Upload a cranial T1-weighted MRI slice (PNG/JPG) or select a reference slice from the clinical test archive{% endblock %}
 
 {% block content %}
 <div class="row g-4">
     <!-- Upload Box Column -->
     <div class="col-lg-7">
-        <div class="content-card">
-            <div class="content-card-header">
-                <h5 class="content-card-title"><i class="fa-solid fa-cloud-arrow-up text-primary me-2"></i> Custom MRI Slice Upload</h5>
+        <div class="panel">
+            <div class="panel-header">
+                <h6 class="panel-title">Upload Local MRI Slice</h6>
             </div>
-            <div class="content-card-body">
+            <div class="panel-body">
                 <form id="imageUploadForm" action="{{ url_for('upload_file') }}" method="POST" enctype="multipart/form-data">
-                    <div id="dropzone" class="dropzone-box" onclick="document.getElementById('imageFileInput').click();">
-                        <i class="fa-solid fa-cloud-arrow-up dropzone-icon"></i>
-                        <h5 class="fw-bold text-dark mb-1">Click to browse or drag & drop MRI image</h5>
-                        <p class="text-muted small mb-0">Supports PNG, JPG, or JPEG up to 10 MB</p>
+                    <div id="dropzone" class="scientific-dropzone" onclick="document.getElementById('imageFileInput').click();">
+                        <i class="fa-solid fa-cloud-arrow-up text-muted fs-3 mb-2"></i>
+                        <div class="dropzone-text-primary">Click to select file or drag & drop slice here</div>
+                        <div class="dropzone-text-secondary">Supported formats: PNG, JPG, JPEG (Max 12 MB)</div>
                         <input type="file" id="imageFileInput" name="mri_image" accept=".png,.jpg,.jpeg" class="d-none">
                     </div>
 
-                    <div id="uploadPreviewContainer" class="mt-4 p-3 border rounded text-center d-none bg-light">
-                        <span class="badge bg-secondary mb-2">Local File Selected</span>
-                        <div class="image-box-wrapper mx-auto" style="max-width: 320px;">
+                    <div id="uploadPreviewContainer" class="mt-3 p-3 border rounded text-center d-none bg-light">
+                        <div class="text-muted small mb-2 mono">Selected File Preview</div>
+                        <div class="mri-frame mx-auto" style="max-width: 280px;">
                             <img id="uploadPreviewImage" src="#" alt="Upload Preview">
                         </div>
                     </div>
 
-                    <div class="mt-4 d-flex justify-content-end gap-2">
-                        <button type="submit" id="uploadSubmitBtn" class="btn btn-primary px-4 py-2" disabled>
-                            <i class="fa-solid fa-upload me-2"></i> Process & Standardize Slice
+                    <div class="mt-3 d-flex justify-content-end">
+                        <button type="submit" id="uploadSubmitBtn" class="btn btn-sci-primary" disabled>
+                            Standardize & Ingest Slice
                         </button>
                     </div>
                 </form>
@@ -38,49 +38,49 @@
         </div>
 
         <!-- Sample Slice Selector -->
-        <div class="content-card">
-            <div class="content-card-header">
-                <h5 class="content-card-title"><i class="fa-solid fa-database text-secondary me-2"></i> Or Select Verified Benchmark Sample</h5>
+        <div class="panel">
+            <div class="panel-header">
+                <h6 class="panel-title">Reference Test Archive Samples</h6>
             </div>
-            <div class="content-card-body">
+            <div class="panel-body">
                 <p class="small text-muted mb-3">
-                    Instantly load an authentic reference scan from the verified dataset testing archive without uploading local files:
+                    Select a standardized slice from the verified testing split across any of the four pathological cohorts:
                 </p>
-                <div class="row g-3">
+                <div class="row g-2">
                     <div class="col-sm-6">
-                        <a href="{{ url_for('load_sample', category='glioma') }}" class="btn btn-outline-secondary w-100 text-start p-3 d-flex align-items-center justify-content-between">
+                        <a href="{{ url_for('load_sample', category='glioma') }}" class="btn btn-sci-outline w-100 text-start p-2 d-flex justify-content-between align-items-center">
                             <div>
-                                <strong class="d-block text-dark">Glioma Tumor</strong>
-                                <small class="text-muted">Sample: Te-gl_1.jpg</small>
+                                <span class="d-block fw-semibold text-dark">Glioma</span>
+                                <small class="text-muted mono" style="font-size: 0.72rem;">Sample: Te-gl_1.jpg</small>
                             </div>
-                            <i class="fa-solid fa-chevron-right text-muted"></i>
+                            <i class="fa-solid fa-arrow-right text-muted" style="font-size: 0.75rem;"></i>
                         </a>
                     </div>
                     <div class="col-sm-6">
-                        <a href="{{ url_for('load_sample', category='meningioma') }}" class="btn btn-outline-secondary w-100 text-start p-3 d-flex align-items-center justify-content-between">
+                        <a href="{{ url_for('load_sample', category='meningioma') }}" class="btn btn-sci-outline w-100 text-start p-2 d-flex justify-content-between align-items-center">
                             <div>
-                                <strong class="d-block text-dark">Meningioma Tumor</strong>
-                                <small class="text-muted">Sample: Te-me_1.jpg</small>
+                                <span class="d-block fw-semibold text-dark">Meningioma</span>
+                                <small class="text-muted mono" style="font-size: 0.72rem;">Sample: Te-me_1.jpg</small>
                             </div>
-                            <i class="fa-solid fa-chevron-right text-muted"></i>
+                            <i class="fa-solid fa-arrow-right text-muted" style="font-size: 0.75rem;"></i>
                         </a>
                     </div>
                     <div class="col-sm-6">
-                        <a href="{{ url_for('load_sample', category='notumor') }}" class="btn btn-outline-secondary w-100 text-start p-3 d-flex align-items-center justify-content-between">
+                        <a href="{{ url_for('load_sample', category='pituitary') }}" class="btn btn-sci-outline w-100 text-start p-2 d-flex justify-content-between align-items-center">
                             <div>
-                                <strong class="d-block text-dark">Healthy / No Tumor</strong>
-                                <small class="text-muted">Sample: Te-no_1.jpg</small>
+                                <span class="d-block fw-semibold text-dark">Pituitary Adenoma</span>
+                                <small class="text-muted mono" style="font-size: 0.72rem;">Sample: Te-pi_1.jpg</small>
                             </div>
-                            <i class="fa-solid fa-chevron-right text-muted"></i>
+                            <i class="fa-solid fa-arrow-right text-muted" style="font-size: 0.75rem;"></i>
                         </a>
                     </div>
                     <div class="col-sm-6">
-                        <a href="{{ url_for('load_sample', category='pituitary') }}" class="btn btn-outline-secondary w-100 text-start p-3 d-flex align-items-center justify-content-between">
+                        <a href="{{ url_for('load_sample', category='notumor') }}" class="btn btn-sci-outline w-100 text-start p-2 d-flex justify-content-between align-items-center">
                             <div>
-                                <strong class="d-block text-dark">Pituitary Tumor</strong>
-                                <small class="text-muted">Sample: Te-pi_1.jpg</small>
+                                <span class="d-block fw-semibold text-dark">Normal Control</span>
+                                <small class="text-muted mono" style="font-size: 0.72rem;">Sample: Te-no_1.jpg</small>
                             </div>
-                            <i class="fa-solid fa-chevron-right text-muted"></i>
+                            <i class="fa-solid fa-arrow-right text-muted" style="font-size: 0.75rem;"></i>
                         </a>
                     </div>
                 </div>
@@ -90,48 +90,54 @@
 
     <!-- Active Image Inspector Column -->
     <div class="col-lg-5">
-        <div class="content-card h-100">
-            <div class="content-card-header">
-                <h5 class="content-card-title"><i class="fa-solid fa-eye text-primary me-2"></i> Active Reference MRI</h5>
-            </div>
-            <div class="content-card-body text-center">
+        <div class="panel h-100">
+            <div class="panel-header">
+                <h6 class="panel-title">Active Reference Slice</h6>
                 {% if active_image_url %}
-                <div class="image-box-wrapper mx-auto mb-3" style="max-width: 380px;">
-                    <img src="{{ active_image_url }}" alt="Active MRI Scan">
-                    <div class="image-box-label">{{ active_filename }}</div>
+                <span class="tag tag-teal">Loaded</span>
+                {% else %}
+                <span class="tag tag-default">Empty</span>
+                {% endif %}
+            </div>
+            <div class="panel-body text-center">
+                {% if active_image_url %}
+                <div class="mri-frame mx-auto mb-3" style="max-width: 340px;">
+                    <img src="{{ active_image_url }}" alt="Active Reference MRI Slice">
+                    <div class="mri-frame-meta">
+                        <span>{{ active_filename }}</span>
+                        <span>512&times;512 &bull; Float32</span>
+                    </div>
                 </div>
 
-                <div class="card bg-light border text-start p-3">
-                    <h6 class="fw-bold small text-muted text-uppercase mb-2">Standardized Slice Properties</h6>
-                    <ul class="list-unstyled small mb-0">
-                        <li class="py-1 d-flex justify-content-between border-bottom">
-                            <span class="text-muted">Resolution:</span>
-                            <span class="fw-semibold">512 × 512 Pixels</span>
-                        </li>
-                        <li class="py-1 d-flex justify-content-between border-bottom">
-                            <span class="text-muted">Color Space:</span>
-                            <span class="fw-semibold">Grayscale (1 Channel)</span>
-                        </li>
-                        <li class="py-1 d-flex justify-content-between border-bottom">
-                            <span class="text-muted">Normalized Intensity:</span>
-                            <span class="fw-semibold">[0.0, 1.0] Float32</span>
-                        </li>
-                        <li class="py-1 d-flex justify-content-between">
-                            <span class="text-muted">Pipeline Ready:</span>
-                            <span class="badge bg-success-subtle text-success">Verified</span>
-                        </li>
-                    </ul>
+                <div class="border rounded text-start p-3 bg-light mb-3">
+                    <div class="text-muted text-uppercase fw-bold mb-2" style="font-size: 0.7rem;">Standardization Properties</div>
+                    <div class="d-flex justify-content-between small py-1 border-bottom">
+                        <span class="text-muted">Dimensions:</span>
+                        <span class="mono fw-semibold">512 &times; 512 Pixels</span>
+                    </div>
+                    <div class="d-flex justify-content-between small py-1 border-bottom">
+                        <span class="text-muted">Channel:</span>
+                        <span class="mono fw-semibold">1 (Grayscale)</span>
+                    </div>
+                    <div class="d-flex justify-content-between small py-1 border-bottom">
+                        <span class="text-muted">Normalized Intensity:</span>
+                        <span class="mono fw-semibold">[0.0, 1.0]</span>
+                    </div>
+                    <div class="d-flex justify-content-between small py-1">
+                        <span class="text-muted">Data Source:</span>
+                        <span class="fw-semibold">{{ session.get('source_type', 'Local File') }}</span>
+                    </div>
                 </div>
 
-                <div class="mt-4 d-grid gap-2">
-                    <a href="{{ url_for('degrade_page') }}" class="btn btn-primary">
-                        <i class="fa-solid fa-triangle-exclamation me-2"></i> Proceed to Degradation Simulation
+                <div class="d-grid">
+                    <a href="{{ url_for('degrade_page') }}" class="btn btn-sci-primary">
+                        Proceed to Degradation Simulation &rarr;
                     </a>
                 </div>
                 {% else %}
                 <div class="p-5 text-center text-muted">
-                    <i class="fa-solid fa-image fa-3x mb-3 text-secondary opacity-50"></i>
-                    <p class="mb-0">No active MRI slice selected. Please upload an image or choose a benchmark sample from the left.</p>
+                    <i class="fa-regular fa-image fs-1 mb-2 text-secondary opacity-50"></i>
+                    <p class="small mb-0">No active MRI slice loaded. Upload a file or choose a reference sample from the archive.</p>
                 </div>
                 {% endif %}
             </div>

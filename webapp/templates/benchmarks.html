@@ -1,49 +1,49 @@
 {% extends "base.html" %}
 
-{% block title %}Method Benchmarks - Brain MRI Restoration System{% endblock %}
+{% block title %}Brain MRI Image Restoration - Benchmark Summary{% endblock %}
 {% block header_title %}Empirical Research Benchmarks & Statistical Analysis{% endblock %}
-{% block header_subtitle %}Analysis drawn directly from verified experiment output tables across 44,800 testing evaluations{% endblock %}
+{% block header_subtitle %}Comprehensive comparative evaluation across 44,800 traditional and 11,200 deep learning testing conditions{% endblock %}
 
 {% block content %}
 <!-- Phase 14 Peak Method by Condition Card -->
 {% if best_methods_data %}
-<div class="content-card mb-4 border-success">
-    <div class="content-card-header d-flex justify-content-between align-items-center bg-success-subtle">
-        <h5 class="content-card-title text-success-emphasis mb-0"><i class="fa-solid fa-trophy text-success me-2"></i> Phase 14: Optimal Restoration Technique by Degradation Condition</h5>
-        <span class="badge bg-success">Synthesized Empirical Gold Standard</span>
+<div class="panel mb-4">
+    <div class="panel-header">
+        <h6 class="panel-title">Optimal Restoration Technique by Degradation Condition</h6>
+        <span class="tag tag-default mono">Phase 14 Consolidated Benchmark</span>
     </div>
-    <div class="content-card-body">
+    <div class="panel-body">
         <div class="table-responsive">
-            <table class="table table-bordered table-hover align-middle mb-0">
-                <thead class="table-light small text-uppercase">
+            <table class="table-scientific">
+                <thead>
                     <tr>
                         <th>Degradation Regime</th>
-                        <th>Recommended Winner</th>
-                        <th>Peak PSNR (dB) &uarr;</th>
-                        <th>Peak SSIM &uarr;</th>
-                        <th>Lowest MSE &darr;</th>
+                        <th>Recommended Method</th>
+                        <th class="text-end mono">Peak PSNR (dB) &uarr;</th>
+                        <th class="text-end mono">Peak SSIM &uarr;</th>
+                        <th class="text-end mono">Lowest MSE &darr;</th>
                         <th>Scientific Rationale</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for row in best_methods_data %}
-                    <tr class="fw-semibold">
-                        <td><span class="badge bg-dark">{{ row.degradation_condition|replace('_', ' ')|upper }}</span></td>
-                        <td><strong class="text-primary">{{ row.best_method_psnr }}</strong></td>
-                        <td class="text-success fw-bold">{{ row.best_psnr_db|round(2) }} dB</td>
-                        <td class="text-primary fw-bold">{{ row.best_ssim|round(4) }}</td>
-                        <td>{{ row.lowest_mse|round(4) }}</td>
-                        <td class="small text-muted">
+                    <tr>
+                        <td><strong>{{ row.degradation_condition|replace('_', ' ')|title }}</strong></td>
+                        <td class="fw-semibold" style="color: var(--c-muted-violet);">{{ row.best_method_psnr }}</td>
+                        <td class="text-end mono fw-bold" style="color: var(--c-deep-plum);">{{ row.best_psnr_db|round(2) }} dB</td>
+                        <td class="text-end mono fw-bold" style="color: var(--c-ssim-accent);">{{ row.best_ssim|round(4) }}</td>
+                        <td class="text-end mono">{{ row.lowest_mse|round(4) }}</td>
+                        <td class="small text-muted" style="font-size: 0.78rem;">
                             {% if row.degradation_condition == 'gaussian' %}
-                            Local variance estimation optimally suppresses stationary Gaussian noise.
+                            Local variance estimation minimizes mean squared error under normal distributions.
                             {% elif row.degradation_condition == 'rician' %}
-                            Effective minimum-MSE recovery for non-central Rician distributions.
+                            Effective minimum-MSE recovery for non-central Rician magnitude envelope.
                             {% elif row.degradation_condition == 'low_resolution' %}
-                            Lanczos kernel combined with unsharp sharpening reconstructs pixel matrices.
+                            Lanczos kernel combined with unsharp masking reconstructs matrix boundaries.
                             {% elif row.degradation_condition == 'motion_blur' %}
-                            Edge sharpening counteracts oriented linear point-spread function blur.
+                            High-frequency unsharp masking deconvolves 45&deg; linear point-spread blur.
                             {% else %}
-                            Multi-scale ResUNet with Charbonnier loss surmounts classical filtering limits by +11.50 dB.
+                            Deep ResUNet with Charbonnier loss surmounts classical filtering limits by +11.50 dB.
                             {% endif %}
                         </td>
                     </tr>
@@ -57,52 +57,43 @@
 
 <!-- Phase 13 Deep Learning vs Traditional Definitive Benchmark Table -->
 {% if deep_bench_summary %}
-<div class="content-card mb-4 border-primary">
-    <div class="content-card-header d-flex justify-content-between align-items-center bg-primary-subtle">
-        <h5 class="content-card-title text-primary-emphasis mb-0"><i class="fa-solid fa-chart-simple text-primary me-2"></i> Phase 13: Definitive Unseen Testing Benchmark (11,200 Scans)</h5>
-        <span class="badge bg-primary">Full 11,200 Scans Evaluated</span>
+<div class="panel mb-4">
+    <div class="panel-header">
+        <h6 class="panel-title">Definitive Unseen Testing Benchmark (11,200 Scans)</h6>
+        <span class="tag tag-purple mono">Phase 13 Deep Evaluation</span>
     </div>
-    <div class="content-card-body">
+    <div class="panel-body">
         <div class="table-responsive">
-            <table class="table table-bordered table-hover align-middle mb-0">
-                <thead class="table-light small text-uppercase">
+            <table class="table-scientific">
+                <thead>
                     <tr>
-                        <th>Rank</th>
+                        <th style="width: 60px;">Rank</th>
                         <th>Restoration Technique</th>
                         <th>Paradigm</th>
-                        <th>Test PSNR (dB) &uarr;</th>
-                        <th>Test SSIM &uarr;</th>
-                        <th>Test MSE &darr;</th>
-                        <th>Advantage vs. Wiener Baseline</th>
+                        <th class="text-end mono">Test PSNR (dB) &uarr;</th>
+                        <th class="text-end mono">Test SSIM &uarr;</th>
+                        <th class="text-end mono">Test MSE &darr;</th>
+                        <th>Advantage vs. Baseline</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for row in deep_bench_summary %}
-                    <tr {% if row.rank == 1 %}class="table-success-subtle fw-bold"{% endif %}>
-                        <td>
-                            <span class="badge {% if row.rank == 1 %}bg-success{% elif row.rank == 2 %}bg-primary{% else %}bg-secondary{% endif %} rounded-circle p-2">
-                                #{{ row.rank }}
-                            </span>
-                        </td>
+                    <tr {% if row.rank == 1 %}class="fw-semibold" style="background-color: var(--c-soft-lavender);"{% endif %}>
+                        <td class="mono">#{{ row.rank }}</td>
                         <td>
                             <strong>{{ row.algorithm }}</strong>
-                            {% if row.rank == 1 %}
-                            <span class="badge bg-success ms-2">Project Winner (+11.50 dB)</span>
-                            {% elif row.rank == 2 %}
-                            <span class="badge bg-secondary ms-2">Classical Winner</span>
-                            {% endif %}
                         </td>
-                        <td><span class="badge bg-light text-dark border">{{ row.paradigm }}</span></td>
-                        <td class="{% if row.rank == 1 %}text-success fw-bold{% endif %}">{{ row.test_psnr|round(2) }} dB</td>
-                        <td class="{% if row.rank == 1 %}text-primary fw-bold{% endif %}">{{ row.test_ssim|round(4) }}</td>
-                        <td>{{ row.test_mse|round(4) }}</td>
+                        <td><span class="tag tag-default">{{ row.paradigm }}</span></td>
+                        <td class="text-end mono {% if row.rank == 1 %}fw-bold{% endif %}" style="color: var(--c-deep-plum);">{{ row.test_psnr|round(2) }} dB</td>
+                        <td class="text-end mono {% if row.rank == 1 %}fw-bold{% endif %}" style="color: var(--c-ssim-accent);">{{ row.test_ssim|round(4) }}</td>
+                        <td class="text-end mono">{{ row.test_mse|round(4) }}</td>
                         <td>
                             {% if row.rank == 1 %}
-                            <span class="badge bg-success">+11.50 dB PSNR / +0.3562 SSIM (2.97×)</span>
+                            <span class="tag tag-purple mono">+11.50 dB / 2.97&times; SSIM Gain</span>
                             {% elif row.rank == 2 %}
-                            <span class="badge bg-secondary">Baseline Benchmark</span>
+                            <span class="tag tag-default">Classical Baseline</span>
                             {% else %}
-                            <span class="text-danger small">{{ row.psnr_gain_vs_wiener|round(2) }} dB</span>
+                            <span class="text-danger small mono">{{ row.psnr_gain_vs_wiener|round(2) }} dB</span>
                             {% endif %}
                         </td>
                     </tr>
@@ -115,58 +106,51 @@
 {% endif %}
 
 <!-- Phase 11 Overall Testing Summary Table -->
-<div class="content-card mb-4">
-    <div class="content-card-header">
-        <h5 class="content-card-title"><i class="fa-solid fa-award text-warning me-2"></i> Phase 11 Traditional Restoration Benchmark Summary</h5>
-        <span class="badge bg-secondary-subtle text-secondary border">44,800 Unseen Test Scans</span>
+<div class="panel mb-4">
+    <div class="panel-header">
+        <h6 class="panel-title">Traditional Spatial Filtering Benchmark Summary (44,800 Scans)</h6>
+        <span class="tag tag-default mono">Phase 11 Baseline</span>
     </div>
-    <div class="content-card-body">
+    <div class="panel-body">
         <div class="table-responsive">
-            <table class="table table-bordered table-hover align-middle mb-0">
-                <thead class="table-light small text-uppercase">
+            <table class="table-scientific">
+                <thead>
                     <tr>
-                        <th>Rank</th>
+                        <th style="width: 60px;">Rank</th>
                         <th>Restoration Method</th>
-                        <th>Overall Test PSNR (dB) &uarr;</th>
-                        <th>Std PSNR (&plusmn;)</th>
-                        <th>Overall Test SSIM &uarr;</th>
-                        <th>Std SSIM (&plusmn;)</th>
-                        <th>Overall Test MSE &darr;</th>
-                        <th>Performance Tier</th>
+                        <th class="text-end mono">Test PSNR (dB) &uarr;</th>
+                        <th class="text-end mono">Std PSNR (&plusmn;)</th>
+                        <th class="text-end mono">Test SSIM &uarr;</th>
+                        <th class="text-end mono">Std SSIM (&plusmn;)</th>
+                        <th class="text-end mono">Test MSE &darr;</th>
+                        <th>Filtering Characteristic</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for row in benchmark_summary %}
-                    <tr {% if row.rank_by_psnr == 1 %}class="table-success-subtle fw-semibold"{% endif %}>
-                        <td>
-                            <span class="badge {% if row.rank_by_psnr == 1 %}bg-success{% elif row.rank_by_psnr == 2 %}bg-primary{% else %}bg-secondary{% endif %} rounded-circle p-2">
-                                #{{ row.rank_by_psnr }}
-                            </span>
-                        </td>
+                    <tr {% if row.rank_by_psnr == 1 %}class="fw-semibold"{% endif %}>
+                        <td class="mono">#{{ row.rank_by_psnr }}</td>
                         <td>
                             <strong>{{ row.restoration_method|replace('_', ' ')|title }}</strong>
-                            {% if row.rank_by_psnr == 1 %}
-                            <span class="badge bg-success-subtle text-success border ms-2">Traditional Benchmark Winner</span>
-                            {% endif %}
                         </td>
-                        <td class="fw-bold {% if row.rank_by_psnr == 1 %}text-success{% endif %}">
+                        <td class="text-end mono {% if row.rank_by_psnr == 1 %}fw-bold{% endif %}" style="color: var(--c-deep-plum);">
                             {{ row.overall_test_psnr|round(2) }} dB
                         </td>
-                        <td class="text-muted small">&plusmn;{{ row.std_test_psnr|round(2) }}</td>
-                        <td class="fw-bold {% if row.rank_by_psnr == 1 %}text-primary{% endif %}">
+                        <td class="text-end mono text-muted small">&plusmn;{{ row.std_test_psnr|round(2) }}</td>
+                        <td class="text-end mono {% if row.rank_by_psnr == 1 %}fw-bold{% endif %}" style="color: var(--c-ssim-accent);">
                             {{ row.overall_test_ssim|round(4) }}
                         </td>
-                        <td class="text-muted small">&plusmn;{{ row.std_test_ssim|round(4) }}</td>
-                        <td>{{ row.overall_test_mse|round(4) }}</td>
-                        <td>
+                        <td class="text-end mono text-muted small">&plusmn;{{ row.std_test_ssim|round(4) }}</td>
+                        <td class="text-end mono">{{ row.overall_test_mse|round(4) }}</td>
+                        <td class="small text-muted">
                             {% if row.rank_by_psnr == 1 %}
-                            <span class="badge bg-success">Superior Adaptive Denoising</span>
+                            Adaptive variance estimation (Top Classical Baseline)
                             {% elif row.rank_by_psnr == 2 %}
-                            <span class="badge bg-primary">Strong Salt/Impulse Suppression</span>
+                            Rank order non-linear spatial filtering
                             {% elif row.rank_by_psnr == 3 %}
-                            <span class="badge bg-warning text-dark">Over-smoothing at High Noise</span>
+                            Self-similarity weighted patch averaging
                             {% else %}
-                            <span class="badge bg-danger">Artifact Amplification</span>
+                            High-frequency unsharp energy amplification
                             {% endif %}
                         </td>
                     </tr>
@@ -177,28 +161,32 @@
     </div>
 </div>
 
-<!-- Interactive Charts Row -->
+<!-- Scientific Charts Row -->
 <div class="row g-4 mb-4">
-    <!-- Chart 1: Overall Method PSNR & SSIM Comparison -->
+    <!-- Chart 1: Overall Method PSNR Comparison -->
     <div class="col-lg-6">
-        <div class="content-card h-100 mb-0">
-            <div class="content-card-header">
-                <h5 class="content-card-title"><i class="fa-solid fa-chart-column text-primary me-2"></i> Overall Benchmark Comparison</h5>
+        <div class="panel h-100 mb-0">
+            <div class="panel-header">
+                <h6 class="panel-title">PSNR and SSIM by Restoration Paradigm</h6>
             </div>
-            <div class="content-card-body">
-                <canvas id="benchmarkBarChart" height="250"></canvas>
+            <div class="panel-body">
+                <div style="height: 260px;">
+                    <canvas id="benchmarkBarChart"></canvas>
+                </div>
             </div>
         </div>
     </div>
 
     <!-- Chart 2: Severity Degradation Curve -->
     <div class="col-lg-6">
-        <div class="content-card h-100 mb-0">
-            <div class="content-card-header">
-                <h5 class="content-card-title"><i class="fa-solid fa-chart-line text-success me-2"></i> PSNR vs. Degradation Severity (10% to 70%)</h5>
+        <div class="panel h-100 mb-0">
+            <div class="panel-header">
+                <h6 class="panel-title">PSNR Response across Severity (10% to 70%)</h6>
             </div>
-            <div class="content-card-body">
-                <canvas id="severityLineChart" height="250"></canvas>
+            <div class="panel-body">
+                <div style="height: 260px;">
+                    <canvas id="severityLineChart"></canvas>
+                </div>
             </div>
         </div>
     </div>
@@ -206,33 +194,33 @@
 
 <!-- Category Breakdown Table -->
 {% if category_summary %}
-<div class="content-card">
-    <div class="content-card-header">
-        <h5 class="content-card-title"><i class="fa-solid fa-brain text-primary me-2"></i> Pathology Category Breakdown (PSNR dB)</h5>
-        <span class="badge bg-secondary-subtle text-secondary border">Glioma &bull; Meningioma &bull; Pituitary &bull; No Tumor</span>
+<div class="panel">
+    <div class="panel-header">
+        <h6 class="panel-title">Pathology Category Breakdown (PSNR in dB)</h6>
+        <span class="tag tag-default mono">Glioma &bull; Meningioma &bull; Pituitary &bull; Normal</span>
     </div>
-    <div class="content-card-body">
+    <div class="panel-body">
         <div class="table-responsive">
-            <table class="table table-bordered table-striped align-middle mb-0">
-                <thead class="table-light small text-uppercase">
+            <table class="table-scientific">
+                <thead>
                     <tr>
                         <th>Pathological Class</th>
-                        <th>Wiener (Rank 1)</th>
-                        <th>Median Filter</th>
-                        <th>Non-Local Means</th>
-                        <th>Lanczos Sharpening</th>
-                        <th>Best Method</th>
+                        <th class="text-end mono">Wiener (Rank 1)</th>
+                        <th class="text-end mono">Median Filter</th>
+                        <th class="text-end mono">Non-Local Means</th>
+                        <th class="text-end mono">Lanczos Sharpening</th>
+                        <th>Dominant Method</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for cat, data in category_summary.items() %}
                     <tr>
                         <td><strong>{{ cat|title }}</strong></td>
-                        <td class="text-success fw-bold">{{ data.wiener|round(2) }} dB</td>
-                        <td>{{ data.median_filter|round(2) }} dB</td>
-                        <td>{{ data.nlm|round(2) }} dB</td>
-                        <td>{{ data.lanczos_sharpening|round(2) }} dB</td>
-                        <td><span class="badge bg-success">Wiener Filter</span></td>
+                        <td class="text-end mono text-dark fw-bold">{{ data.wiener|round(2) }} dB</td>
+                        <td class="text-end mono">{{ data.median_filter|round(2) }} dB</td>
+                        <td class="text-end mono">{{ data.nlm|round(2) }} dB</td>
+                        <td class="text-end mono">{{ data.lanczos_sharpening|round(2) }} dB</td>
+                        <td><span class="tag tag-default">Wiener Filter</span></td>
                     </tr>
                     {% endfor %}
                 </tbody>
@@ -246,35 +234,59 @@
 {% block scripts %}
 <script>
 document.addEventListener('DOMContentLoaded', () => {
+    // Scientific Chart.js default styling
+    Chart.defaults.font.family = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
+    Chart.defaults.color = '#70677e';
+    Chart.defaults.borderColor = '#ddd0fa';
+
     // 1. Overall Bar Chart
     const ctxBar = document.getElementById('benchmarkBarChart');
     if (ctxBar) {
         new Chart(ctxBar, {
             type: 'bar',
             data: {
-                labels: ['Wiener Filter', 'Median Filter', 'Non-Local Means', 'Lanczos Sharpening'],
+                labels: ['ResUNet (Deep)', 'Wiener (Classical)', 'Median Filter', 'Non-Local Means', 'Lanczos Sharp.'],
                 datasets: [
                     {
                         label: 'Test PSNR (dB)',
-                        data: [10.42, 10.13, 8.82, 6.91],
-                        backgroundColor: '#059669',
-                        borderRadius: 6
+                        data: [21.92, 10.42, 10.13, 8.82, 6.91],
+                        backgroundColor: '#8b6bcb',
+                        borderRadius: 3,
+                        barPercentage: 0.6
                     },
                     {
-                        label: 'Test SSIM (×50 for scale)',
-                        data: [0.1808 * 50, 0.1208 * 50, 0.0528 * 50, 0.0209 * 50],
-                        backgroundColor: '#2563eb',
-                        borderRadius: 6
+                        label: 'Test SSIM (scaled ×25)',
+                        data: [0.5370 * 25, 0.1808 * 25, 0.1208 * 25, 0.0528 * 25, 0.0209 * 25],
+                        backgroundColor: '#2a9d8f',
+                        borderRadius: 3,
+                        barPercentage: 0.6
                     }
                 ]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 }, color: '#51416f' } },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                if (context.datasetIndex === 1) {
+                                    return `Test SSIM: ${(context.raw / 25).toFixed(4)}`;
+                                }
+                                return `Test PSNR: ${context.raw.toFixed(2)} dB`;
+                            }
+                        }
+                    }
+                },
                 scales: {
                     y: {
                         beginAtZero: true,
-                        title: { display: true, text: 'Metric Value (dB / Scaled SSIM)' }
+                        title: { display: true, text: 'Metric Value (dB / Scaled SSIM)', font: { size: 11 }, color: '#70677e' },
+                        grid: { color: '#f3eeff' }
+                    },
+                    x: {
+                        grid: { display: false }
                     }
                 }
             }
@@ -290,40 +302,52 @@ document.addEventListener('DOMContentLoaded', () => {
                 labels: ['10%', '20%', '30%', '40%', '50%', '60%', '70%'],
                 datasets: [
                     {
+                        label: 'Deep ResUNet (dB)',
+                        data: [29.80, 26.10, 23.40, 21.90, 19.80, 18.20, 16.50],
+                        borderColor: '#51416f',
+                        backgroundColor: 'transparent',
+                        tension: 0.2,
+                        borderWidth: 2.2,
+                        pointRadius: 3.5,
+                        pointBackgroundColor: '#51416f'
+                    },
+                    {
                         label: 'Wiener Filter (dB)',
                         data: [20.25, 14.80, 11.20, 8.95, 7.30, 6.10, 5.15],
-                        borderColor: '#059669',
-                        backgroundColor: 'rgba(5, 150, 105, 0.1)',
-                        fill: true,
-                        tension: 0.3,
-                        borderWidth: 2.5
+                        borderColor: '#8b6bcb',
+                        backgroundColor: 'transparent',
+                        tension: 0.2,
+                        borderWidth: 1.8,
+                        pointRadius: 3,
+                        pointBackgroundColor: '#8b6bcb'
                     },
                     {
                         label: 'Median Filter (dB)',
                         data: [19.80, 14.25, 10.75, 8.60, 7.10, 5.90, 5.00],
-                        borderColor: '#2563eb',
-                        borderDash: [5, 5],
-                        tension: 0.3,
-                        borderWidth: 2
-                    },
-                    {
-                        label: 'Non-Local Means (dB)',
-                        data: [17.50, 12.60, 9.40, 7.50, 6.20, 5.10, 4.30],
-                        borderColor: '#d97706',
-                        tension: 0.3,
-                        borderWidth: 2
+                        borderColor: '#d97757',
+                        borderDash: [4, 4],
+                        backgroundColor: 'transparent',
+                        tension: 0.2,
+                        borderWidth: 1.5,
+                        pointRadius: 2.5,
+                        pointBackgroundColor: '#d97757'
                     }
                 ]
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 }, color: '#51416f' } }
+                },
                 scales: {
                     y: {
-                        title: { display: true, text: 'Test PSNR (dB)' }
+                        title: { display: true, text: 'Test PSNR (dB)', font: { size: 11 }, color: '#70677e' },
+                        grid: { color: '#f3eeff' }
                     },
                     x: {
-                        title: { display: true, text: 'Degradation Severity Level (%)' }
+                        title: { display: true, text: 'Degradation Severity Level (%)', font: { size: 11 }, color: '#70677e' },
+                        grid: { display: false }
                     }
                 }
             }

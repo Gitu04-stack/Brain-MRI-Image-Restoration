@@ -1,106 +1,102 @@
 {% extends "base.html" %}
 
-{% block title %}Image Restoration - Brain MRI Restoration System{% endblock %}
+{% block title %}Brain MRI Image Restoration - Image Restoration{% endblock %}
 {% block header_title %}Restoration Filtering Engine{% endblock %}
-{% block header_subtitle %}Apply classical statistical, spatial, and patch-based restoration filters to the degraded slice{% endblock %}
+{% block header_subtitle %}Apply classical spatial/statistical filters or Deep Residual U-Net inference to recover corrupted MRI anatomy{% endblock %}
 
 {% block content %}
 <div class="row g-4">
     <!-- Controls Column -->
     <div class="col-lg-5">
-        <div class="content-card">
-            <div class="content-card-header">
-                <h5 class="content-card-title"><i class="fa-solid fa-wand-magic-sparkles text-primary me-2"></i> Restoration Algorithms</h5>
+        <div class="panel">
+            <div class="panel-header">
+                <h6 class="panel-title">Restoration Algorithm</h6>
             </div>
-            <div class="content-card-body">
+            <div class="panel-body">
                 {% if recommendation %}
-                <div class="alert alert-success border-success mb-3 p-3 shadow-sm">
-                    <div class="d-flex align-items-center mb-1">
-                        <span class="badge bg-success me-2"><i class="fa-solid fa-star me-1"></i> {{ recommendation.badge }}</span>
-                        <strong class="text-success-emphasis">Empirical Recommendation</strong>
+                <div class="sci-callout callout-success mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <strong>Empirical Recommendation:</strong>
+                        <span class="tag tag-success">{{ recommendation.badge }}</span>
                     </div>
-                    <div class="small text-dark">
-                        For <strong>{{ selected_deg|replace('_', ' ')|title }}</strong> artifacts, our verified research confirms <strong>{{ recommendation.name }}</strong> achieves peak fidelity (<strong>{{ recommendation.psnr }}</strong>).
+                    <div class="small">
+                        For <strong>{{ selected_deg|replace('_', ' ')|title }}</strong>, verified benchmarks confirm <strong>{{ recommendation.name }}</strong> achieves highest fidelity (<strong>{{ recommendation.psnr }}</strong>).
                     </div>
-                    <small class="text-muted d-block mt-1 fst-italic">{{ recommendation.reason }}</small>
+                    <div class="text-muted small mt-1" style="font-size: 0.72rem;">{{ recommendation.reason }}</div>
                 </div>
                 {% endif %}
 
                 <form action="{{ url_for('apply_restoration_action') }}" method="POST">
-                    <div class="mb-4">
-                        <label class="form-label fw-bold small text-uppercase text-muted">Select Restoration Paradigm / Filter</label>
-                        <select name="restoration_method" class="form-select form-select-lg mb-2" required>
+                    <div class="mb-3">
+                        <label class="form-label">Select Restoration Method</label>
+                        <select name="restoration_method" class="form-select mb-2" required>
                             <option value="deep_resunet" {% if selected_res == 'deep_resunet' or (not selected_res and selected_deg == 'combined') %}selected{% endif %}>
-                                🏆 Deep Residual U-Net (ResUNet - Ours) [Best for Combined, +11.50 dB]
+                                Deep Residual U-Net (ResUNet) &mdash; Residual Convolutional Network
                             </option>
                             <option value="wiener" {% if selected_res == 'wiener' or (not selected_res and selected_deg in ['gaussian', 'rician']) %}selected{% endif %}>
-                                Adaptive Wiener Filter (5×5 Window) [#1 Classical Filter]
+                                Adaptive Wiener Filter (5&times;5 Local Variance Window)
                             </option>
                             <option value="median_filter" {% if selected_res == 'median_filter' %}selected{% endif %}>
-                                Spatial Median Filter (3×3 Kernel)
+                                Spatial Median Filter (3&times;3 Rank Filter)
                             </option>
                             <option value="nlm" {% if selected_res == 'nlm' %}selected{% endif %}>
                                 Non-Local Means (NLM Denoising, h=10)
                             </option>
                             <option value="lanczos_sharpening" {% if selected_res == 'lanczos_sharpening' or (not selected_res and selected_deg in ['low_resolution', 'motion_blur']) %}selected{% endif %}>
-                                Lanczos Edge Sharpening (Unsharp Mask)
+                                Lanczos Edge Sharpening (Unsharp Masking)
                             </option>
                         </select>
                     </div>
 
-                    <div class="alert alert-secondary small border mb-4">
-                        <strong class="d-block mb-1 text-dark"><i class="fa-solid fa-circle-info text-primary me-1"></i> Objective Metric Evaluation:</strong>
-                        Restoration quality is evaluated by comparing the restored output directly against the clean ground-truth reference using MSE, PSNR (dB), and SSIM.
-                    </div>
-
                     <div class="d-grid gap-2">
-                        <button type="submit" class="btn btn-primary py-2 fw-semibold">
-                            <i class="fa-solid fa-play me-2"></i> Execute Restoration
+                        <button type="submit" class="btn btn-sci-primary">
+                            Execute Restoration
                         </button>
                     </div>
                 </form>
 
-                <hr class="my-4">
+                <hr class="my-3">
 
                 <!-- Run All Methods Button -->
                 <form action="{{ url_for('apply_all_restorations_action') }}" method="POST">
-                    <button type="submit" class="btn btn-outline-primary w-100 py-2 fw-semibold">
-                        <i class="fa-solid fa-layer-group me-2"></i> Run All 5 Methods (Comparative Benchmark)
+                    <button type="submit" class="btn btn-sci-outline w-100">
+                        Run All 5 Algorithms Concurrently (Comparative Benchmark)
                     </button>
                 </form>
             </div>
         </div>
 
         {% if restored_metrics %}
-        <div class="content-card">
-            <div class="content-card-header">
-                <h5 class="content-card-title"><i class="fa-solid fa-chart-line text-success me-2"></i> Measured Restoration Performance</h5>
+        <div class="panel">
+            <div class="panel-header">
+                <h6 class="panel-title">Restoration Performance</h6>
+                <span class="tag tag-purple mono">{{ selected_res|replace('_', ' ')|title }}</span>
             </div>
-            <div class="content-card-body">
+            <div class="panel-body">
                 <div class="row g-2 text-center mb-3">
                     <div class="col-4">
-                        <div class="border rounded p-2">
-                            <small class="text-muted d-block fw-semibold">PSNR</small>
-                            <span class="fs-5 fw-bold text-success">{{ restored_metrics.psnr|round(2) }} dB</span>
+                        <div class="border rounded p-2" style="background-color: var(--c-psnr-subtle); border-color: var(--c-psnr-border) !important;">
+                            <div class="text-muted text-uppercase" style="font-size: 0.68rem; color: var(--c-deep-plum) !important;">PSNR</div>
+                            <div class="fw-bold fs-6 mono" style="color: var(--c-psnr-accent);">{{ restored_metrics.psnr|round(2) }} dB</div>
                         </div>
                     </div>
                     <div class="col-4">
-                        <div class="border rounded p-2">
-                            <small class="text-muted d-block fw-semibold">SSIM</small>
-                            <span class="fs-5 fw-bold text-primary">{{ restored_metrics.ssim|round(4) }}</span>
+                        <div class="border rounded p-2" style="background-color: var(--c-ssim-subtle); border-color: var(--c-ssim-border) !important;">
+                            <div class="text-muted text-uppercase" style="font-size: 0.68rem; color: #1d6e64 !important;">SSIM</div>
+                            <div class="fw-bold fs-6 mono" style="color: var(--c-ssim-accent);">{{ restored_metrics.ssim|round(4) }}</div>
                         </div>
                     </div>
                     <div class="col-4">
-                        <div class="border rounded p-2">
-                            <small class="text-muted d-block fw-semibold">MSE</small>
-                            <span class="fs-5 fw-bold text-secondary">{{ restored_metrics.mse|round(4) }}</span>
+                        <div class="border rounded p-2" style="background-color: var(--c-mse-subtle); border-color: var(--c-mse-border) !important;">
+                            <div class="text-muted text-uppercase" style="font-size: 0.68rem; color: #a64b35 !important;">MSE</div>
+                            <div class="fw-bold fs-6 mono" style="color: var(--c-mse-accent);">{{ restored_metrics.mse|round(4) }}</div>
                         </div>
                     </div>
                 </div>
 
-                <div class="d-grid gap-2">
-                    <a href="{{ url_for('compare_page') }}" class="btn btn-success fw-semibold">
-                        <i class="fa-solid fa-table-columns me-2"></i> View Side-by-Side Comparison
+                <div class="d-grid">
+                    <a href="{{ url_for('compare_page') }}" class="btn btn-sci-primary">
+                        View Side-by-Side Comparison &rarr;
                     </a>
                 </div>
             </div>
@@ -110,38 +106,45 @@
 
     <!-- Images Display Column -->
     <div class="col-lg-7">
-        <div class="content-card">
-            <div class="content-card-header">
-                <h5 class="content-card-title"><i class="fa-solid fa-images text-primary me-2"></i> Degraded vs. Restored Inspection</h5>
+        <div class="panel">
+            <div class="panel-header">
+                <h6 class="panel-title">Visual Restoration Comparison</h6>
+                <span class="tag tag-default mono">512 &times; 512</span>
             </div>
-            <div class="content-card-body">
+            <div class="panel-body">
                 <div class="row g-3">
-                    <div class="col-md-6">
-                        <div class="image-box-wrapper">
-                            {% if degraded_image_url %}
-                            <img src="{{ degraded_image_url }}" alt="Degraded MRI">
-                            <div class="image-box-label text-danger">Input Degraded Slice</div>
-                            {% else %}
-                            <div class="p-5 text-muted">No degraded slice available. Please generate one first.</div>
-                            {% endif %}
+                    <div class="col-sm-6 text-center">
+                        <div class="text-muted small fw-semibold mb-2">Degraded Input Slice</div>
+                        {% if degraded_image_url %}
+                        <div class="mri-frame">
+                            <img src="{{ degraded_image_url }}" alt="Degraded Slice">
+                            <div class="mri-frame-meta">
+                                <span>Input Distortion</span>
+                                <span>{{ deg_metrics.psnr|round(2) if deg_metrics else '—' }} dB</span>
+                            </div>
                         </div>
+                        {% else %}
+                        <div class="p-5 border rounded text-muted small bg-light">
+                            No degraded image available. <a href="{{ url_for('degrade_page') }}">Apply degradation first</a>.
+                        </div>
+                        {% endif %}
                     </div>
 
-                    <div class="col-md-6">
-                        <div class="image-box-wrapper">
-                            {% if restored_image_url %}
-                            <img src="{{ restored_image_url }}" alt="Restored MRI">
-                            <div class="image-box-label text-success">
-                                Restored Output ({{ selected_res|replace('_', ' ')|title }})
+                    <div class="col-sm-6 text-center">
+                        <div class="text-muted small fw-semibold mb-2">Restored Output Slice</div>
+                        {% if restored_image_url %}
+                        <div class="mri-frame">
+                            <img src="{{ restored_image_url }}" alt="Restored Slice">
+                            <div class="mri-frame-meta">
+                                <span>{{ selected_res|replace('_', ' ')|title }}</span>
+                                <span>{{ restored_metrics.psnr|round(2) }} dB</span>
                             </div>
-                            {% else %}
-                            <div class="p-5 text-muted">
-                                <i class="fa-solid fa-wand-magic fa-2x mb-2 text-secondary opacity-50 d-block"></i>
-                                Select a filter and execute to view restored slice
-                            </div>
-                            <div class="image-box-label text-muted">Restored Output</div>
-                            {% endif %}
                         </div>
+                        {% else %}
+                        <div class="p-5 border rounded text-muted small bg-light">
+                            Click "Execute Restoration" to run selected method.
+                        </div>
+                        {% endif %}
                     </div>
                 </div>
             </div>
