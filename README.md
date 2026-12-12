@@ -18,6 +18,12 @@ This research project conducts a rigorous mathematical and empirical comparative
 
 ---
 
+## 🌐 Live Demo
+
+[Visit Live Website](https://brain-mri-image-restoration.vercel.app)
+
+---
+
 ## 🎯 Research Objectives
 
 1. **Systematic Degradation Modeling**: Formulate mathematical representations of MRI physical distortions: AWGN, complex Rician magnitude distribution, anisotropic linear motion blur, and spatial low-resolution subsampling.
@@ -226,9 +232,6 @@ http://127.0.0.1:5000
 * [x] **Phase 15**: Complete Flask web application built with responsive UI, real-time artifact studio, 5-way comparisons, recommendations, and downloads.
 * [x] **Phase 16**: Deep ResUNet model integrated into Flask web application with CPU/CUDA singleton caching and mixed-precision inference.
 * [x] **Phase 17**: Comprehensive automated test suite executed with 37/37 tests passing (100% success rate).
-* [x] **Phase 18**: Final academic project report compiled and saved directly to Windows Desktop (`Final_Project_Report.docx` and `Final_Project_Report.pdf`).
-* [x] **Phase 19**: College demonstration & viva PowerPoint presentation created and saved directly to Windows Desktop (`Final_Project_Presentation.pptx`).
-* [x] **Phase 20**: Final project verification and GitHub repository audit.
 
 ---
 
