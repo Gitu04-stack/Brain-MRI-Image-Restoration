@@ -19,7 +19,7 @@ import pandas as pd
 from PIL import Image
 from flask import (
     Flask, render_template, request, redirect,
-    url_for, session, flash, jsonify, send_from_directory
+    url_for, session, flash, jsonify, send_from_directory, abort
 )
 from werkzeug.utils import secure_filename
 
@@ -51,8 +51,13 @@ from src.metrics import calculate_mse, calculate_psnr, calculate_ssim
 
 # Initialize Flask App
 APP_DIR = Path(__file__).resolve().parent
-STATIC_UPLOADS = APP_DIR / "static" / "uploads"
+IS_VERCEL = bool(os.environ.get("VERCEL"))
+if IS_VERCEL:
+    STATIC_UPLOADS = Path("/tmp/uploads")
+else:
+    STATIC_UPLOADS = APP_DIR / "static" / "uploads"
 STATIC_UPLOADS.mkdir(parents=True, exist_ok=True)
+STATIC_SAMPLES_DIR = APP_DIR / "static" / "samples"
 
 app = Flask(__name__)
 app.secret_key = "brainmri_restoration_secret_key_bca_project"
@@ -132,11 +137,160 @@ def load_normalized_image(filepath: Path) -> np.ndarray:
 
 
 def save_image_array(arr: np.ndarray, filename: str) -> Path:
-    """Saves a [0.0, 1.0] float32 array to static/uploads/ as PNG."""
+    """Saves a [0.0, 1.0] float32 array to STATIC_UPLOADS as PNG."""
+    STATIC_UPLOADS.mkdir(parents=True, exist_ok=True)
     uint8_img = np.round(np.clip(arr, 0.0, 1.0) * 255.0).astype(np.uint8)
     out_path = STATIC_UPLOADS / filename
     Image.fromarray(uint8_img).save(out_path)
     return out_path
+
+
+_SAMPLE_ALIAS_MAP = {
+    'glioma': 'glioma',
+    'te-gl': 'glioma',
+    'meningioma': 'meningioma',
+    'te-me': 'meningioma',
+    'notumor': 'notumor',
+    'no_tumor': 'notumor',
+    'te-no': 'notumor',
+    'pituitary': 'pituitary',
+    'te-pi': 'pituitary',
+}
+
+
+def _resolve_sample_category(choice: str) -> Optional[str]:
+    """Maps a category name or sample filename prefix to a canonical sample key."""
+    key = (choice or "").strip().lower()
+    if key in _SAMPLE_ALIAS_MAP:
+        return _SAMPLE_ALIAS_MAP[key]
+    for prefix, canonical in _SAMPLE_ALIAS_MAP.items():
+        if key.startswith(prefix):
+            return canonical
+    return None
+
+
+def _find_sample_file(choice: str) -> Optional[Tuple[Path, str]]:
+    """Finds a clinical reference slice in bundled static samples or local testing archive."""
+    canonical = _resolve_sample_category(choice)
+    if canonical:
+        static_sample = STATIC_SAMPLES_DIR / f"{canonical}.png"
+        if static_sample.exists():
+            return static_sample, canonical
+
+    if TEST_CLEAN_DIR.exists():
+        cat_dir = TEST_CLEAN_DIR / choice
+        if cat_dir.exists():
+            samples = sorted(list(cat_dir.glob("*.jpg")) + list(cat_dir.glob("*.png")))
+            if samples:
+                return samples[0], choice.lower()
+        sample_files = sorted(TEST_CLEAN_DIR.glob(f"**/*{choice}*.*"))
+        if sample_files:
+            return sample_files[0], sample_files[0].parent.name.lower()
+
+    return None
+
+
+def _compute_degradation(
+    clean_arr: np.ndarray, deg_type: str, severity: int, seed: Optional[int] = None
+) -> Optional[np.ndarray]:
+    """Applies the requested degradation pipeline deterministically when a seed is given."""
+    if seed is not None:
+        np.random.seed(seed)
+    if deg_type == 'gaussian':
+        sigma = GAUSSIAN_SIGMA_MAP.get(severity, severity / 100.0)
+        return add_gaussian_noise(clean_arr, sigma=sigma)
+    if deg_type == 'rician':
+        sigma = RICIAN_SIGMA_MAP.get(severity, severity / 100.0)
+        return add_rician_noise(clean_arr, sigma=sigma)
+    if deg_type == 'low_resolution':
+        scale_factor = LOW_RES_SCALE_MAP.get(severity, 1.0 - severity / 100.0)
+        return apply_low_resolution(clean_arr, scale_factor=scale_factor)
+    if deg_type == 'motion_blur':
+        kernel_length = MOTION_BLUR_KERNEL_MAP.get(severity, max(3, int(severity / 10) * 2 + 1))
+        return apply_motion_blur(clean_arr, kernel_length=kernel_length, angle_deg=45.0)
+    if deg_type == 'combined':
+        return apply_combined_degradation(clean_arr, severity=severity)
+    return None
+
+
+def _run_restoration(deg_arr: np.ndarray, method: str) -> Tuple[np.ndarray, str, Optional[str]]:
+    """Executes a restoration method, returning (array, actual_method, warning_message)."""
+    if method == 'deep_resunet':
+        try:
+            return apply_deep_resunet_restoration(deg_arr), 'deep_resunet', None
+        except Exception as e:
+            return (
+                apply_wiener_filter(deg_arr, size=5),
+                'wiener',
+                f"Deep ResUNet inference unavailable ({e}). Applied Adaptive Wiener Filter (5×5) fallback.",
+            )
+    if method == 'wiener':
+        return apply_wiener_filter(deg_arr, size=5), 'wiener', None
+    if method == 'median_filter':
+        return apply_median_filter(deg_arr, kernel_size=3), 'median_filter', None
+    if method == 'nlm':
+        return apply_nlm(deg_arr, h=10.0, template_window_size=7, search_window_size=21), 'nlm', None
+    if method == 'lanczos_sharpening':
+        return apply_lanczos_sharpening(deg_arr, radius=1.0, amount=1.5), 'lanczos_sharpening', None
+    raise ValueError(f"Unknown restoration method: {method}")
+
+
+def _ensure_file_available(filename: Optional[str]) -> bool:
+    """Ensures an upload/processed file exists locally or reconstructs sample pipelines on Vercel."""
+    if not filename:
+        return False
+    safe_fn = secure_filename(filename)
+    if not safe_fn:
+        return False
+    target = STATIC_UPLOADS / safe_fn
+    if target.exists():
+        return True
+
+    sample_cat = session.get('sample_category')
+    if not sample_cat:
+        return False
+
+    clean_fn = session.get('active_clean_image')
+    if safe_fn == clean_fn:
+        found = _find_sample_file(sample_cat)
+        if not found:
+            return False
+        arr = load_normalized_image(found[0])
+        save_image_array(arr, safe_fn)
+        return True
+
+    deg_fn = session.get('active_degraded_image')
+    if safe_fn == deg_fn:
+        if not _ensure_file_available(clean_fn):
+            return False
+        clean_arr = load_normalized_image(STATIC_UPLOADS / clean_fn)
+        deg_arr = _compute_degradation(
+            clean_arr,
+            session.get('selected_deg', 'combined'),
+            int(session.get('selected_severity', 40)),
+            seed=session.get('deg_seed'),
+        )
+        if deg_arr is None:
+            return False
+        save_image_array(deg_arr, safe_fn)
+        return True
+
+    restored_method = None
+    if safe_fn == session.get('active_restored_image'):
+        restored_method = session.get('selected_res')
+    else:
+        for method_key, info in (session.get('multi_results') or {}).items():
+            if info.get('filename') == safe_fn:
+                restored_method = method_key
+                break
+
+    if restored_method and _ensure_file_available(deg_fn):
+        deg_arr = load_normalized_image(STATIC_UPLOADS / deg_fn)
+        res_arr, _, _ = _run_restoration(deg_arr, restored_method)
+        save_image_array(res_arr, safe_fn)
+        return True
+
+    return False
 
 
 def get_recommended_method(deg_type: str) -> Dict[str, str]:
@@ -190,6 +344,15 @@ def index():
     return render_template('index.html', active_page='index')
 
 
+@app.route('/static/uploads/<path:filename>')
+def serve_upload(filename):
+    """Serves uploaded/processed MRI images from STATIC_UPLOADS (/tmp/uploads on Vercel)."""
+    safe_fn = secure_filename(filename)
+    if not safe_fn or not _ensure_file_available(safe_fn):
+        abort(404)
+    return send_from_directory(str(STATIC_UPLOADS), safe_fn)
+
+
 @app.route('/upload', methods=['GET', 'POST'], endpoint='upload_page')
 @app.route('/upload_file', methods=['POST'], endpoint='upload_file')
 def upload_page():
@@ -198,20 +361,22 @@ def upload_page():
         # Check if user selected a pre-loaded sample
         preset_choice = request.form.get('sample_choice')
         if preset_choice:
-            sample_files = list(TEST_CLEAN_DIR.glob(f"**/*{preset_choice}*.*"))
-            if sample_files:
-                sample_p = sample_files[0]
+            found = _find_sample_file(preset_choice)
+            if found:
+                sample_p, sample_cat = found
                 arr = load_normalized_image(sample_p)
                 stored_filename = f"clean_sample_{uuid.uuid4().hex[:8]}.png"
                 save_image_array(arr, stored_filename)
 
                 session['active_clean_image'] = stored_filename
-                session['source_type'] = f"Pre-loaded ({sample_p.parent.name.capitalize()})"
+                session['sample_category'] = sample_cat
+                session['source_type'] = f"Pre-loaded ({sample_cat.capitalize()})"
                 session.pop('active_degraded_image', None)
                 session.pop('active_restored_image', None)
                 session.pop('deg_metrics', None)
                 session.pop('restored_metrics', None)
                 session.pop('multi_results', None)
+                session.pop('deg_seed', None)
 
                 flash(f"Loaded clinical sample ({sample_p.name}) successfully!", "success")
                 return redirect(url_for('degrade_page'))
@@ -223,6 +388,7 @@ def upload_page():
             return redirect(url_for('upload_page'))
 
         if file and allowed_file(file.filename):
+            STATIC_UPLOADS.mkdir(parents=True, exist_ok=True)
             ext = Path(file.filename).suffix.lower()
             temp_filename = f"upload_raw_{uuid.uuid4().hex[:8]}{ext}"
             temp_path = STATIC_UPLOADS / temp_filename
@@ -234,12 +400,14 @@ def upload_page():
                 save_image_array(arr, stored_filename)
 
                 session['active_clean_image'] = stored_filename
+                session.pop('sample_category', None)
                 session['source_type'] = f"User Upload ({secure_filename(file.filename)})"
                 session.pop('active_degraded_image', None)
                 session.pop('active_restored_image', None)
                 session.pop('deg_metrics', None)
                 session.pop('restored_metrics', None)
                 session.pop('multi_results', None)
+                session.pop('deg_seed', None)
 
                 # Clean temporary raw file
                 if temp_path.exists():
@@ -255,40 +423,45 @@ def upload_page():
             return redirect(request.url)
 
     # GET Request
+    active_filename = session.get('active_clean_image')
     clean_image_url = None
-    if 'active_clean_image' in session:
-        clean_image_url = url_for('static', filename=f"uploads/{session['active_clean_image']}")
+    if active_filename and _ensure_file_available(active_filename):
+        clean_image_url = url_for('static', filename=f"uploads/{active_filename}")
+    else:
+        active_filename = None
 
     return render_template(
         'upload.html',
         active_page='upload',
         clean_image_url=clean_image_url,
+        active_image_url=clean_image_url,
+        active_filename=active_filename,
         source_type=session.get('source_type')
     )
 
 
 @app.route('/load_sample/<category>', methods=['GET'])
 def load_sample(category):
-    """Loads a pre-set verified clinical sample from the testing archive."""
-    cat_dir = TEST_CLEAN_DIR / category
-    if cat_dir.exists():
-        samples = sorted(list(cat_dir.glob("*.jpg")) + list(cat_dir.glob("*.png")))
-        if samples:
-            sample_p = samples[0]
-            arr = load_normalized_image(sample_p)
-            stored_filename = f"clean_{category}_{uuid.uuid4().hex[:8]}.png"
-            save_image_array(arr, stored_filename)
+    """Loads a pre-set verified clinical sample from static assets or the testing archive."""
+    found = _find_sample_file(category)
+    if found:
+        sample_p, sample_cat = found
+        arr = load_normalized_image(sample_p)
+        stored_filename = f"clean_{sample_cat}_{uuid.uuid4().hex[:8]}.png"
+        save_image_array(arr, stored_filename)
 
-            session['active_clean_image'] = stored_filename
-            session['source_type'] = f"Benchmark Sample ({category.capitalize()}: {sample_p.name})"
-            session.pop('active_degraded_image', None)
-            session.pop('active_restored_image', None)
-            session.pop('deg_metrics', None)
-            session.pop('restored_metrics', None)
-            session.pop('multi_results', None)
+        session['active_clean_image'] = stored_filename
+        session['sample_category'] = sample_cat
+        session['source_type'] = f"Benchmark Sample ({sample_cat.capitalize()}: {sample_p.name})"
+        session.pop('active_degraded_image', None)
+        session.pop('active_restored_image', None)
+        session.pop('deg_metrics', None)
+        session.pop('restored_metrics', None)
+        session.pop('multi_results', None)
+        session.pop('deg_seed', None)
 
-            flash(f"Loaded clinical {category.capitalize()} sample ({sample_p.name}) successfully!", "success")
-            return redirect(url_for('degrade_page'))
+        flash(f"Loaded clinical {sample_cat.capitalize()} sample ({sample_p.name}) successfully!", "success")
+        return redirect(url_for('degrade_page'))
 
     flash(f"No samples found for category: {category}", "warning")
     return redirect(url_for('upload_page'))
@@ -298,13 +471,17 @@ def load_sample(category):
 def degrade_page():
     """Artifact simulation & degradation configuration page."""
     clean_filename = session.get('active_clean_image')
-    if not clean_filename or not (STATIC_UPLOADS / clean_filename).exists():
+    if not clean_filename or not _ensure_file_available(clean_filename):
         flash("Please upload or select an MRI scan first.", "info")
         return redirect(url_for('upload_page'))
 
     clean_image_url = url_for('static', filename=f'uploads/{clean_filename}')
     deg_filename = session.get('active_degraded_image')
-    degraded_image_url = url_for('static', filename=f'uploads/{deg_filename}') if deg_filename else None
+    degraded_image_url = (
+        url_for('static', filename=f'uploads/{deg_filename}')
+        if deg_filename and _ensure_file_available(deg_filename)
+        else None
+    )
 
     return render_template(
         'degrade.html',
@@ -321,8 +498,8 @@ def degrade_page():
 def apply_degradation_action():
     """Applies chosen degradation pipeline with selected severity."""
     clean_filename = session.get('active_clean_image')
-    if not clean_filename:
-        flash("No active clean slice loaded.", "danger")
+    if not clean_filename or not _ensure_file_available(clean_filename):
+        flash("No active clean slice loaded. Please upload or select a slice again.", "warning")
         return redirect(url_for('upload_page'))
 
     deg_type = request.form.get('degradation_type', 'combined')
@@ -332,23 +509,9 @@ def apply_degradation_action():
         severity = 40
 
     clean_arr = load_normalized_image(STATIC_UPLOADS / clean_filename)
-
-    # Execute degradation function (use severity lookup maps for correct signatures)
-    if deg_type == 'gaussian':
-        sigma = GAUSSIAN_SIGMA_MAP.get(severity, severity / 100.0)
-        deg_arr = add_gaussian_noise(clean_arr, sigma=sigma)
-    elif deg_type == 'rician':
-        sigma = RICIAN_SIGMA_MAP.get(severity, severity / 100.0)
-        deg_arr = add_rician_noise(clean_arr, sigma=sigma)
-    elif deg_type == 'low_resolution':
-        scale_factor = LOW_RES_SCALE_MAP.get(severity, 1.0 - severity / 100.0)
-        deg_arr = apply_low_resolution(clean_arr, scale_factor=scale_factor)
-    elif deg_type == 'motion_blur':
-        kernel_length = MOTION_BLUR_KERNEL_MAP.get(severity, max(3, int(severity / 10) * 2 + 1))
-        deg_arr = apply_motion_blur(clean_arr, kernel_length=kernel_length, angle_deg=45.0)
-    elif deg_type == 'combined':
-        deg_arr = apply_combined_degradation(clean_arr, severity=severity)
-    else:
+    deg_seed = int(uuid.uuid4().int & 0x7FFFFFFF)
+    deg_arr = _compute_degradation(clean_arr, deg_type, severity, seed=deg_seed)
+    if deg_arr is None:
         flash(f"Unknown degradation type: {deg_type}", "danger")
         return redirect(url_for('degrade_page'))
 
@@ -364,6 +527,7 @@ def apply_degradation_action():
     session['active_degraded_image'] = deg_filename
     session['selected_deg'] = deg_type
     session['selected_severity'] = severity
+    session['deg_seed'] = deg_seed
     session['deg_metrics'] = {'mse': mse, 'psnr': psnr, 'ssim': ssim}
     session.pop('active_restored_image', None)
     session.pop('restored_metrics', None)
@@ -378,14 +542,23 @@ def restore_page():
     """Restoration filter selection and execution page."""
     deg_filename = session.get('active_degraded_image')
     clean_filename = session.get('active_clean_image')
-    if not deg_filename or not clean_filename:
+    if (
+        not deg_filename
+        or not clean_filename
+        or not _ensure_file_available(clean_filename)
+        or not _ensure_file_available(deg_filename)
+    ):
         flash("Please simulate image degradation before applying restoration.", "warning")
         return redirect(url_for('degrade_page'))
 
     clean_url = url_for('static', filename=f'uploads/{clean_filename}')
     deg_url = url_for('static', filename=f'uploads/{deg_filename}')
     res_filename = session.get('active_restored_image')
-    restored_url = url_for('static', filename=f'uploads/{res_filename}') if res_filename else None
+    restored_url = (
+        url_for('static', filename=f'uploads/{res_filename}')
+        if res_filename and _ensure_file_available(res_filename)
+        else None
+    )
 
     active_deg = session.get('selected_deg', 'combined')
     rec = get_recommended_method(active_deg)
@@ -410,32 +583,27 @@ def apply_restoration_action():
     """Applies user-selected restoration filter or Deep ResUNet."""
     deg_filename = session.get('active_degraded_image')
     clean_filename = session.get('active_clean_image')
-    if not deg_filename or not clean_filename:
-        flash("Missing required images.", "danger")
+    if (
+        not deg_filename
+        or not clean_filename
+        or not _ensure_file_available(clean_filename)
+        or not _ensure_file_available(deg_filename)
+    ):
+        flash("Missing required images. Please reload your MRI slice.", "warning")
         return redirect(url_for('degrade_page'))
 
     method = request.form.get('restoration_method', 'deep_resunet')
     deg_arr = load_normalized_image(STATIC_UPLOADS / deg_filename)
     clean_arr = load_normalized_image(STATIC_UPLOADS / clean_filename)
 
-    if method == 'deep_resunet':
-        try:
-            res_arr = apply_deep_resunet_restoration(deg_arr)
-        except Exception as e:
-            flash(f"Deep ResUNet inference error: {e}. Falling back to Wiener filter.", "danger")
-            res_arr = apply_wiener_filter(deg_arr, size=5)
-            method = 'wiener'
-    elif method == 'wiener':
-        res_arr = apply_wiener_filter(deg_arr, size=5)
-    elif method == 'median_filter':
-        res_arr = apply_median_filter(deg_arr, kernel_size=3)
-    elif method == 'nlm':
-        res_arr = apply_nlm(deg_arr, h=10.0, template_window_size=7, search_window_size=21)
-    elif method == 'lanczos_sharpening':
-        res_arr = apply_lanczos_sharpening(deg_arr, radius=1.0, amount=1.5)
-    else:
-        flash(f"Unknown restoration method: {method}", "danger")
+    try:
+        res_arr, method, warn_msg = _run_restoration(deg_arr, method)
+    except ValueError as e:
+        flash(str(e), "danger")
         return redirect(url_for('restore_page'))
+
+    if warn_msg:
+        flash(warn_msg, "warning")
 
     res_filename = f"restored_{method}_{uuid.uuid4().hex[:8]}.png"
     save_image_array(res_arr, res_filename)
@@ -458,8 +626,13 @@ def apply_all_restorations_action():
     """Executes all restoration algorithms (Wiener, Median, NLM, Lanczos, and Deep ResUNet) concurrently."""
     deg_filename = session.get('active_degraded_image')
     clean_filename = session.get('active_clean_image')
-    if not deg_filename or not clean_filename:
-        flash("Missing degraded or clean slice.", "danger")
+    if (
+        not deg_filename
+        or not clean_filename
+        or not _ensure_file_available(clean_filename)
+        or not _ensure_file_available(deg_filename)
+    ):
+        flash("Missing degraded or clean slice. Please reload your MRI slice.", "warning")
         return redirect(url_for('restore_page'))
 
     deg_arr = load_normalized_image(STATIC_UPLOADS / deg_filename)
@@ -515,9 +688,23 @@ def compare_page():
     deg_filename = session.get('active_degraded_image')
     res_filename = session.get('active_restored_image')
 
-    clean_url = url_for('static', filename=f'uploads/{clean_filename}') if clean_filename else None
-    deg_url = url_for('static', filename=f'uploads/{deg_filename}') if deg_filename else None
-    res_url = url_for('static', filename=f'uploads/{res_filename}') if res_filename else None
+    clean_url = (
+        url_for('static', filename=f'uploads/{clean_filename}')
+        if clean_filename and _ensure_file_available(clean_filename)
+        else None
+    )
+    deg_url = (
+        url_for('static', filename=f'uploads/{deg_filename}')
+        if deg_filename and _ensure_file_available(deg_filename)
+        else None
+    )
+    res_url = (
+        url_for('static', filename=f'uploads/{res_filename}')
+        if res_filename and _ensure_file_available(res_filename)
+        else None
+    )
+    if res_url is None:
+        res_filename = None
 
     active_deg = session.get('selected_deg', 'combined')
     rec = get_recommended_method(active_deg)
@@ -542,8 +729,7 @@ def compare_page():
 def download_image(filename):
     """Allows downloading the restored output image."""
     safe_fn = secure_filename(filename)
-    file_path = STATIC_UPLOADS / safe_fn
-    if not file_path.exists():
+    if not safe_fn or not _ensure_file_available(safe_fn):
         flash("File not found for download.", "danger")
         return redirect(url_for('compare_page'))
     return send_from_directory(app.config['UPLOAD_FOLDER'], safe_fn, as_attachment=True)
